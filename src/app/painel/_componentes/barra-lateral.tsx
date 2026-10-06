@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
-import { Lampada } from "@/app/(site)/_componentes/cabecalho";
+import { Lampada, Logotipo } from "@/components/marca";
+import { MARCA } from "@/lib/marca";
 import { Icone } from "@/components/painel/icone";
 import { GRUPOS, MENU_LISTA, MENU_RODAPE } from "@/lib/navegacao";
 import { pode, ROTULO_PAPEL, type Papel } from "@/lib/papeis";
@@ -30,6 +31,8 @@ export function BarraLateral({
   const ativo = (href: string) =>
     href === "/painel" ? caminho === "/painel" : caminho.startsWith(href);
 
+  const daCasa = organizacao.trim() === MARCA.nome;
+
   /* No celular a gaveta tem que fechar ao navegar; senão ela fica por cima da
      página nova e o clique seguinte cai no fundo escuro. Fechar no clique do
      link e não num efeito sobre o pathname: efeito que chama setState
@@ -44,13 +47,29 @@ export function BarraLateral({
         className="flex h-16 shrink-0 items-center gap-2.5 px-5 foco-anel"
         aria-label="Ir para a visão geral"
       >
-        <Lampada className="size-8 shrink-0 text-acento" />
-        <span className="min-w-0">
-          <span className="block truncate font-display text-sm font-bold text-tinta">
-            {organizacao}
+        {/* A marca da casa aparece inteira; a de qualquer outra agência
+            que use a plataforma continua sendo o nome dela ao lado da
+            lâmpada, porque desenho de marca é da marca. */}
+        {daCasa ? (
+          <span className="min-w-0">
+            <Logotipo className="h-5 w-auto text-tinta" />
+            <span className="mt-1.5 block text-[11px] text-cinza-claro">
+              Plataforma da agência
+            </span>
           </span>
-          <span className="block text-[11px] text-cinza-claro">Plataforma da agência</span>
-        </span>
+        ) : (
+          <>
+            <Lampada className="size-8 shrink-0 text-acento" />
+            <span className="min-w-0">
+              <span className="block truncate font-display text-sm font-bold text-tinta">
+                {organizacao}
+              </span>
+              <span className="block text-[11px] text-cinza-claro">
+                Plataforma da agência
+              </span>
+            </span>
+          </>
+        )}
       </Link>
 
       {/* A máscara desbota as bordas da lista quando ela rola, para o corte
