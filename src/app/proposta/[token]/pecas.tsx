@@ -309,9 +309,7 @@ export function PaginaVendas() {
             <i className="pp-site-digita">Mariana Souza</i>
           </span>
           <span className="pp-site-campo">
-            <i className="pp-site-digita" style={{ animationDelay: "0.9s" }}>
-              (47) 99999-0000
-            </i>
+            <i className="pp-site-digita">(47) 99999-0000</i>
           </span>
           <span className="pp-site-enviar">Enviar</span>
         </div>
