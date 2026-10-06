@@ -2493,8 +2493,19 @@
   clip-path: inset(-35% -12% -35% -14%);
 }
 
-.pp-cta {
+/* A margem de cima saiu do botão e veio para a fila: com dois botões,
+   ela era aplicada duas vezes e o segundo descia sozinho quando a linha
+   quebrava no celular. */
+.pp-ctas {
   margin-top: clamp(1.75rem, 4vh, 2.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem 1rem;
+}
+
+.pp-cta {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -2518,6 +2529,31 @@
   background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.4) 50%, transparent 70%);
   transform: translateX(-120%);
   animation: pp-reflexo 3.4s ease-in-out infinite;
+}
+
+/* O segundo botão tem a mesma forma do primeiro e nenhum dos brilhos:
+   a chama e o reflexo são o que diz qual dos dois é o movimento
+   principal. Contorno em vez de preenchimento, pelo mesmo motivo.
+
+   As cores saem do `currentColor` da tela, então o botão funciona tanto
+   no branco do fim quanto numa tela escura, se um dia for parar em uma. */
+.pp-cta-2 {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: inherit;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 28%, transparent);
+  animation: none;
+  transition:
+    background 0.25s var(--sai),
+    box-shadow 0.25s var(--sai);
+}
+
+.pp-cta-2::before {
+  display: none;
+}
+
+.pp-cta-2:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent);
 }
 
 .pp-cta > span {
@@ -3613,6 +3649,7 @@
     width: clamp(180px, 22vw, 320px);
   }
 }
+
 
 
 
