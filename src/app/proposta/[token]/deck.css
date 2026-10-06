@@ -407,7 +407,11 @@
    tamanho da placa caber, e o céu e a pista se dissolvem no preto. */
 @media (max-aspect-ratio: 1/1) {
   .pp-outdoor-caixa {
-    width: 170vw;
+    /* A placa ocupa 62,97% da caixa. A 170vw ela media 107vw e saía
+       pelos dois lados — o nome do cliente ficava num outdoor sem
+       bordas, que é justamente o que a peça quer mostrar. A 142vw a
+       placa mede 89vw e sobra margem dos dois lados. */
+    width: 142vw;
     top: 44%;
     mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent);
   }
@@ -2202,7 +2206,10 @@
   .pp-planos {
     grid-template-columns: 1fr;
     max-width: 560px;
-    gap: 2rem;
+    /* Empilhados, o selo "mais recomendado" sobe 0,9rem acima do
+       cartão e a plaquinha de preço do cartão anterior descia 1,4rem:
+       os dois se encontravam no meio dos 2rem de vão. */
+    gap: 3.25rem;
   }
 }
 
@@ -2713,24 +2720,6 @@
   padding: 1.5rem var(--margem) max(1.25rem, env(safe-area-inset-bottom));
 }
 
-/* A barra de baixo flutua sobre o conteúdo, e nas telas que rolam o
-   texto passava por baixo dela: "ARRASTE" e a última linha do
-   parágrafo se misturavam. O esmaecido devolve a separação sem tapar
-   nada — quem rola continua vendo o que vem. */
-.pp-controles::before {
-  content: "";
-  position: absolute;
-  inset: -2.5rem 0 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--preto) 62%);
-}
-
-.pp-tela[data-tom="claro"] ~ * .pp-controles::before,
-.pp-palco:has(section[data-ativo] .pp-tela[data-tom="claro"]) .pp-controles::before {
-  background: linear-gradient(transparent, var(--branco) 62%);
-}
-
 .pp-botao {
   pointer-events: auto;
   display: flex;
@@ -3011,6 +3000,29 @@
   object-fit: contain;
 }
 
+/* No telefone em pé, `contain` espremia os 16:9 da foto numa faixa de
+   220px no meio da tela: a dama virava um detalhe escuro e o efeito do
+   texto passando por trás dela não se lia. `cover` ancorado em 72%
+   devolve a peça inteira, da altura da tela, com o texto cruzando o
+   corpo dela. As duas camadas — fundo e recorte — recebem a mesma
+   regra, que é o que as mantém coladas uma na outra. */
+@media (max-aspect-ratio: 1/1) {
+  .pp-t-visto .pp-foto .pp-kb > img,
+  .pp-t-visto .pp-foto .pp-kb-parado > img {
+    object-fit: cover;
+    /* Escolhido comparando de 48 a 72 lado a lado: abaixo de 60 a dama
+       sai da tela pela direita, e acima de 70 ela avança sobre o texto.
+       Em 69 ela aparece inteira e o "U" de "OU" entra atrás do colar —
+       o mesmo encontro da tela deitada, onde é o "A" que some. */
+    object-position: 69% center;
+  }
+  /* O título pode entrar atrás da peça; o parágrafo não. Ele para
+     antes de onde a dama começa. */
+  .pp-t-visto .pp-apoio {
+    max-width: 58%;
+  }
+}
+
 /* O zoom ampliava a peça de volta até cortá-la de novo. Vira um
    movimento quase imperceptível; as duas camadas continuam juntas
    porque dividem a mesma animação e o mesmo início. */
@@ -3165,11 +3177,17 @@
 }
 
 @media (max-width: 899px) {
+  /* O notebook estava ancorado pela direita e saía 30vw da tela: na
+     horizontal isso o deixava atrás do texto, mas no telefone virava
+     um borrão torto no canto. Centralizado, volta a ser o objeto da
+     cena. */
   .pp-grow-pc {
-    width: 120vw;
-    right: -30vw;
-    top: 22%;
-    opacity: 0.45;
+    left: 50%;
+    right: auto;
+    top: 42%;
+    width: 128vw;
+    translate: -50% -50%;
+    opacity: 0.5;
   }
   .pp-notif {
     display: none;
@@ -3327,6 +3345,31 @@
 
 .pp-wa-baloes > span:last-child {
   background: #005c4b;
+}
+
+/* No telefone o ícone sozinho come metade da largura e sobra pouco
+   para a conversa, que é o que a peça quer contar. Ele encolhe e os
+   balões ganham o espaço. */
+@media (max-width: 899px) {
+  .pp-wa-icone {
+    width: 5.25rem;
+  }
+  .pp-wa {
+    gap: 0.9rem;
+  }
+  .pp-wa-baloes > span {
+    font-size: 0.78rem;
+  }
+}
+
+/* Sem animação, a conversa fica: a regra global corta a duração para
+   0,01ms e pararia os balões no último quadro, que é invisível — o
+   ícone ficaria sozinho num canto, sem explicar nada. */
+@media (prefers-reduced-motion: reduce) {
+  .pp-wa-baloes > span {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 /* ── Conteúdo: a colagem do portfólio ────────────────────────────── */
@@ -3626,14 +3669,18 @@
   text-transform: uppercase;
 }
 
-/* No telefone em pé a rainha ocupa a tela toda: o texto passa por cima
-   dela, com véu mais forte, em vez de por trás. */
+/* O recorte da peça volta a valer no telefone.
+   Ele tinha sido desligado quando a foto era `contain`: a dama virava
+   uma faixa de 220px e não havia o que passar por trás. Com `cover`
+   ela ocupa a altura da tela, e o recorte — que fica acima do véu e do
+   texto — devolve o efeito de "SEJA VISTO OU" entrando atrás do colar
+   dela, igual ao da tela deitada.
+
+   O véu segue forte, mas só escurece a foto de baixo: o recorte passa
+   por cima dele, então a peça continua nítida. */
 @media (max-width: 899px) {
-  .pp-t-visto .pp-recorte {
-    display: none;
-  }
   .pp-veu-visto {
-    background: linear-gradient(rgba(5, 6, 8, 0.35), rgba(5, 6, 8, 0.85) 55%);
+    background: linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.78) 58%);
   }
   /* No telefone a foto ocupa a largura toda: o teto fica a 1,8vw
      acima do meio. */
@@ -3731,5 +3778,60 @@
   .pp-frase,
   .pp-t-likes .pp-frase {
     line-height: 1.06;
+  }
+}
+
+/* ── Celular: as peças em tamanho de telefone ────────────────────── */
+
+/* Todas desenhadas para a tela deitada, onde sobra largura. Em pé, a
+   mesma medida em `vw` encolhe tudo: os óculos viravam uma mancha de
+   250px e os logos dos clientes, riscos de 26px que ninguém reconhece.
+   Em `vw` de telefone eles voltam a ter o tamanho que tinham na
+   composição original. */
+@media (max-width: 899px) {
+  .pp-oculos > img {
+    width: min(92vw, 820px);
+  }
+  .pp-oculos::before {
+    height: min(78vw, 560px);
+    width: min(104vw, 900px);
+    top: 17%;
+  }
+  .pp-logos img {
+    height: clamp(34px, 9vw, 48px);
+    opacity: 0.75;
+  }
+  .pp-logos > p {
+    font-size: 0.64rem;
+    letter-spacing: 0.18em;
+  }
+  /* Numa coluna só, o diamante tem largura própria e encostava à
+     esquerda da célula; o `auto` dos dois lados é o que o põe no eixo. */
+  .pp-diamante,
+  .pp-gema {
+    margin-inline: auto;
+  }
+}
+
+/* ── Celular: os cartões de plano ────────────────────────────────── */
+
+/* Lado a lado, a plaquinha de preço pendurada para fora do cartão é o
+   acabamento da composição. Empilhados, ela vira um objeto solto entre
+   dois cartões e vai bater no selo "mais recomendado" do de baixo, que
+   sobe 0,9rem acima da borda dele.
+
+   No fim do arquivo porque `.pp-plano-preco` é redefinido mais adiante
+   com a mesma força de seletor: no meio, este bloco perdia por ordem. */
+@media (max-width: 1023px) {
+  .pp-plano {
+    padding-bottom: clamp(1.4rem, 2.2vw, 2.2rem);
+  }
+  .pp-plano-preco {
+    margin-bottom: 0;
+    width: 100%;
+    min-width: 0;
+  }
+  .pp-plano-pe {
+    padding-top: 1rem;
   }
 }
