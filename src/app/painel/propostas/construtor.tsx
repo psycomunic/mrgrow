@@ -50,6 +50,7 @@ function vazia(): DadosProposta {
     diagnostico: "",
     proximos_passos: PASSOS_PADRAO,
     condicoes_extras: "",
+    contrato_url: "",
     /* Os cinco de sempre já vêm marcados: é o pacote que a agência vende
        na maioria das contas, e começar com a lista vazia fazia a proposta
        nascer sem nenhuma tela de serviço. */
@@ -79,6 +80,7 @@ function daProposta(p: Proposta): DadosProposta {
     diagnostico: p.narrativa.diagnostico.join("\n"),
     proximos_passos: p.narrativa.proximosPassos.join("\n"),
     condicoes_extras: p.narrativa.condicoesExtras.join("\n"),
+    contrato_url: p.narrativa.contratoUrl ?? "",
     servicos: p.narrativa.servicos,
   };
 }
@@ -441,6 +443,21 @@ export function Construtor({
                     setD((x) => ({ ...x, condicoes_extras: e.target.value }))
                   }
                   placeholder="Primeiro mês com 50% de desconto na implantação."
+                />
+              </Campo>
+              <Campo
+                rotulo="Link do contrato"
+                dica="O link de assinatura digital. Preenchido, o botão da última tela leva direto para assinar."
+                className="mt-4"
+              >
+                <Entrada
+                  type="url"
+                  inputMode="url"
+                  value={d.contrato_url}
+                  onChange={(e) =>
+                    setD((x) => ({ ...x, contrato_url: e.target.value }))
+                  }
+                  placeholder="https://..."
                 />
               </Campo>
               <Campo

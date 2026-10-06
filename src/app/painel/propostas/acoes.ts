@@ -42,9 +42,24 @@ export type DadosProposta = {
   diagnostico: string;
   proximos_passos: string;
   condicoes_extras: string;
+  /** Link da assinatura digital. Vazio = a tela final volta a mandar
+      para o WhatsApp. */
+  contrato_url: string;
   /** Ids do catálogo, e o fee de cada um quando negociado item a item. */
   servicos: { id: string; fee: number }[];
 };
+
+/** Devolve o endereço limpo, ou null quando não serve como link. */
+function enderecoDeContrato(v: string): string | null {
+  const t = v.trim();
+  if (!t) return null;
+  if (t.length > 2000) return null;
+  try {
+    return new URL(t).protocol === "https:" ? t : null;
+  } catch {
+    return null;
+  }
+}
 
 function validar(d: DadosProposta): string | null {
   if (!d.titulo.trim()) return "Informe o título da proposta.";
@@ -52,6 +67,11 @@ function validar(d: DadosProposta): string | null {
   if (!d.cliente_nome.trim()) return "Informe o nome do cliente.";
   if (d.cliente_logo_url && !/^https:\/\//i.test(d.cliente_logo_url)) {
     return "O logo precisa ser uma URL https.";
+  }
+  /* Vira o href do botão que fecha a venda: endereço torto manda o
+     cliente para lugar nenhum no momento em que ele decidiu assinar. */
+  if (d.contrato_url.trim() && !enderecoDeContrato(d.contrato_url)) {
+    return "O link do contrato precisa ser um endereço https completo.";
   }
   if (!Number.isFinite(d.valor_mensal) || d.valor_mensal < 0)
     return "Valor mensal inválido.";
@@ -110,6 +130,7 @@ function narrativaDe(d: DadosProposta): Narrativa {
     diagnostico: linhas(d.diagnostico),
     proximosPassos: linhas(d.proximos_passos),
     condicoesExtras: linhas(d.condicoes_extras),
+    contratoUrl: enderecoDeContrato(d.contrato_url),
     servicos: d.servicos.filter((x) => fichaDoServico(x.id)),
   };
 }

@@ -736,20 +736,38 @@ export default async function PaginaProposta({
               <Assinatura />
               <span>agora essa transformação.</span>
             </div>
+            {/* O destino do botão muda conforme a proposta já tenha ou
+                não o link da assinatura digital. Com link, é para lá que
+                o cliente vai no momento em que decide — mandá-lo para o
+                WhatsApp aqui é pedir que ele peça de novo o que já está
+                pronto. O WhatsApp continua à mão logo abaixo, para quem
+                quiser falar antes de assinar. */}
             <a
-              href={linkZap}
+              href={n.contratoUrl ?? linkZap}
               target="_blank"
               rel="noopener noreferrer"
               className="pp-cta"
               data-revela=""
               style={ordem(6)}
             >
-              <span>Quero assinar pelo WhatsApp</span>
+              <span>{n.contratoUrl ? "Assinar o contrato" : "Quero assinar"}</span>
               <span aria-hidden className="pp-cta-seta">
                 →
               </span>
             </a>
-            <p className="pp-rodape" data-revela="" style={ordem(7)}>
+            <p className="pp-cta-nota" data-revela="" style={ordem(7)}>
+              {n.contratoUrl ? (
+                <>
+                  Assinatura digital, com validade jurídica.{" "}
+                  <a href={linkZap} target="_blank" rel="noopener noreferrer">
+                    Prefiro falar antes no WhatsApp
+                  </a>
+                </>
+              ) : (
+                <>A gente combina os últimos detalhes pelo WhatsApp.</>
+              )}
+            </p>
+            <p className="pp-rodape" data-revela="" style={ordem(8)}>
               Documento confidencial, preparado para {cliente}.
               {p.validade ? ` Valores válidos até ${dataCurta(p.validade)}.` : ""}{" "}
               © {new Date().getFullYear()} {nomeAgencia}

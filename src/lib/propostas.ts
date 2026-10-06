@@ -45,6 +45,10 @@ export type Narrativa = {
   frentes: Frente[];
   /** Condições negociadas nesta proposta, acima das de sempre. */
   condicoesExtras: string[];
+  /** Link da assinatura digital, gerado na ferramenta de contrato.
+      Com ele, a última tela leva direto para assinar; sem ele, leva
+      para o WhatsApp, como antes. */
+  contratoUrl: string | null;
   /** O que acontece depois do sim. */
   proximosPassos: string[];
 };
@@ -56,6 +60,7 @@ export const NARRATIVA_VAZIA: Narrativa = {
   frentes: [],
   condicoesExtras: [],
   proximosPassos: [],
+  contratoUrl: null,
 };
 
 export type Proposta = {
@@ -88,6 +93,23 @@ export type Lista = { propostas: Proposta[]; demo: boolean };
 /* O schema guarda um `total` só. A proposta da agência é sempre
    recorrente + setup, então os dois vivem em `condicoes` como JSON e o
    `total` fica com o recorrente, que é o que a lista ordena. */
+/**
+ * Só https, e só o que der para analisar como endereço.
+ *
+ * Conferido na leitura e não apenas no formulário: este valor vira o
+ * `href` de um botão na página pública, e o JSON pode ter sido gravado
+ * por uma versão anterior ou por uma chamada direta à action. Um
+ * `javascript:` aqui seria script rodando na tela do cliente.
+ */
+function enderecoSeguro(v: unknown): string | null {
+  if (typeof v !== "string" || !v.trim()) return null;
+  try {
+    return new URL(v.trim()).protocol === "https:" ? v.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Aceita só string não vazia, e joga fora o resto do que vier no JSON. */
 function listaDeTexto(v: unknown): string[] {
   return Array.isArray(v)
@@ -126,6 +148,7 @@ function lerNarrativa(j: Record<string, unknown>): Narrativa {
     frentes,
     condicoesExtras: listaDeTexto(j.condicoesExtras),
     proximosPassos: listaDeTexto(j.proximosPassos),
+    contratoUrl: enderecoSeguro(j.contratoUrl),
   };
 }
 
@@ -227,6 +250,10 @@ function demo(): Lista {
         condicoesExtras: [
           `Contrato de ${PRAZO_PADRAO} meses. Depois disso, renovação mensal, sem multa para sair.`,
         ],
+        /* Só a primeira demo tem link, para a agência ver os dois
+           caminhos da última tela sem precisar editar nada: demo-1 leva
+           para a assinatura, demo-2 para o WhatsApp. */
+        contratoUrl: i === 0 ? "https://app.exemplo.com/assinar/demo" : null,
         proximosPassos: [
           "Você responde no WhatsApp e a MR Grow envia o contrato para assinatura digital.",
           "Kick off na mesma semana: acessos, tom de voz e as metas do primeiro trimestre.",
