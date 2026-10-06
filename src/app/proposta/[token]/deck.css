@@ -153,7 +153,17 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  /* O `safe` é o que salva o celular: centralizado, quando o conteúdo
+     é mais alto que a tela, metade do estouro vai para CIMA — e
+     nenhum scroll alcança lá, porque não existe scroll negativo. A
+     primeira linha do título ficava literalmente impossível de ler.
+     Com `safe`, o navegador desiste de centralizar nesse caso e
+     alinha pelo começo, que é o que dá para rolar.
+
+     As duas declarações são de propósito: quem não entende `safe`
+     ignora a segunda e fica com a primeira. */
   justify-content: center;
+  justify-content: safe center;
 }
 
 .pp-baixo {
@@ -629,6 +639,18 @@
   line-height: 1.02;
 }
 
+/* Duas frases de cartaz em sequência: o acento da primeira linha da
+   debaixo — o "Ã" de "NÃO VENDEMOS" — sobe acima da caixa de linha dela
+   e cai dentro da frase de cima. Entrelinha não resolve, porque são
+   blocos irmãos; o que falta é folga, e em `em` ela acompanha o
+   tamanho da frase maior em qualquer tela.
+
+   Duas classes de propósito: `.pp p { margin: 0 }` tem uma classe e um
+   elemento e ganharia de um seletor de classe só. */
+.pp .pp-frase + .pp-frase {
+  margin-top: 0.14em;
+}
+
 .pp-frase em {
   font-style: italic;
 }
@@ -669,7 +691,11 @@
   flex-direction: column;
   font-family: var(--f-titulo), Impact, sans-serif;
   text-transform: uppercase;
-  line-height: 0.92;
+  /* 0,92 punha o acento do "Á" de BÁSICO dentro da linha de cima: no
+     meio de "SER BOM É O" aparecia um risco solto que ninguém sabia o
+     que era. Não é questão de largura de tela — acontece em qualquer
+     uma, porque a proporção é a mesma. */
+  line-height: 0.98;
 }
 
 .pp-versus > p > span {
@@ -679,6 +705,13 @@
 .pp-versus > p > strong {
   font-weight: 400;
   font-size: clamp(2.6rem, 7.6vw, 7.6rem);
+  /* No Anton o acento das maiúsculas sobe acima da caixa de linha — o
+     "Á" de BÁSICO e o "É" de ESTRATÉGIA passavam por cima e apareciam
+     no meio da frase de cima como um risco solto que ninguém sabia o
+     que era. Como as duas palavras são itens flex irmãos, entrelinha
+     não resolve: o que falta é folga entre elas, e ela vai em `em`
+     para acompanhar o tamanho em qualquer tela. */
+  margin-top: 0.26em;
 }
 
 .pp-versus-linha {
@@ -2248,6 +2281,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   background: var(--branco);
   color: #050505;
   padding: 5rem clamp(1.5rem, 4vw, 4.5rem) 7rem;
@@ -2677,6 +2711,24 @@
   bottom: 0;
   z-index: auto;
   padding: 1.5rem var(--margem) max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* A barra de baixo flutua sobre o conteúdo, e nas telas que rolam o
+   texto passava por baixo dela: "ARRASTE" e a última linha do
+   parágrafo se misturavam. O esmaecido devolve a separação sem tapar
+   nada — quem rola continua vendo o que vem. */
+.pp-controles::before {
+  content: "";
+  position: absolute;
+  inset: -2.5rem 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--preto) 62%);
+}
+
+.pp-tela[data-tom="claro"] ~ * .pp-controles::before,
+.pp-palco:has(section[data-ativo] .pp-tela[data-tom="claro"]) .pp-controles::before {
+  background: linear-gradient(transparent, var(--branco) 62%);
 }
 
 .pp-botao {
@@ -3643,13 +3695,41 @@
     gap: 1.5rem;
   }
   .pp-escolhido-texto {
-    padding-block: 2.5rem;
+    /* O pé precisa caber a barra de navegação (≈6rem com a área
+       segura): com 2,5rem, o contador "a oferta acaba em" ficava
+       cortado no rodapé mesmo rolando a tela até o fim. */
+    padding-block: 2.5rem 7rem;
   }
   .pp-diamante {
     width: clamp(180px, 22vw, 320px);
   }
 }
 
+/* ── Celular: a entrelinha dos títulos ───────────────────────────── */
 
+/* No celular toda frase de capa quebra em três ou quatro linhas, e a
+   entrelinha apertada — desenhada para a frase caber numa linha só no
+   desktop — passa a encostar os acentos na linha de cima. O til do
+   "NÃO" e a cedilha do "PERCEPÇÃO" eram os primeiros a bater.
 
+   Não é para afrouxar: 1,0 ainda é entrelinha de cartaz. É só o
+   suficiente para o acento ter onde existir.
 
+   Fica no fim do arquivo de propósito: várias telas redefinem a
+   entrelinha do próprio título com a mesma força de seletor
+   (`.pp-t-visto .pp-gigante` e companhia), e no meio do arquivo este
+   bloco perdia o desempate por ordem. */
+@media (max-width: 899px) {
+  .pp-gigante,
+  .pp-compromisso,
+  .pp-t-visto .pp-gigante,
+  .pp-t-marca .pp-nome-agencia {
+    line-height: 1;
+  }
+  .pp-titulo-tela,
+  .pp-proximo,
+  .pp-frase,
+  .pp-t-likes .pp-frase {
+    line-height: 1.06;
+  }
+}
