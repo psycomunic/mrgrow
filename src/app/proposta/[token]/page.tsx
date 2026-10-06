@@ -593,23 +593,29 @@ export default async function PaginaProposta({
                       <p key={d}>{d}</p>
                     ))}
                   </div>
-                  {pl.cartao.blocos.map((b) => (
-                    <div key={b.titulo} className="pp-plano-bloco">
-                      <span className="pp-plano-pilula">{b.titulo}</span>
-                      <ul>
-                        {b.itens.map((e) => (
-                          <li key={e}>{e}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                  <div className="pp-plano-pe">
-                    {pl.id === escolhido?.id ? (
-                      <p className="pp-plano-seu">✓ O plano desta proposta</p>
-                    ) : null}
-                    <div className="pp-plano-preco">
-                      <span>Investimento mensal</span>
-                      <b>{emReais(pl.preco)}</b>
+                  {/* Daqui para baixo cada cartão tem um tanto diferente
+                      de blocos, então vai tudo numa caixa só: o cartão em
+                      si fica com um número fixo de linhas e consegue
+                      alinhá-las com as dos vizinhos (o subgrid do CSS). */}
+                  <div className="pp-plano-corpo">
+                    {pl.cartao.blocos.map((b) => (
+                      <div key={b.titulo} className="pp-plano-bloco">
+                        <span className="pp-plano-pilula">{b.titulo}</span>
+                        <ul>
+                          {b.itens.map((e) => (
+                            <li key={e}>{e}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                    <div className="pp-plano-pe">
+                      {pl.id === escolhido?.id ? (
+                        <p className="pp-plano-seu">✓ O plano desta proposta</p>
+                      ) : null}
+                      <div className="pp-plano-preco">
+                        <span>Investimento mensal</span>
+                        <b>{emReais(pl.preco)}</b>
+                      </div>
                     </div>
                   </div>
                 </article>

@@ -2342,15 +2342,22 @@
   display: inline-block;
   font-family: var(--f-assina), cursive;
   font-size: 2.1em;
-  line-height: 1;
+  /* Folga vertical: numa manuscrita de 2,1em o traço sobe e desce muito
+     além da linha, e `line-height: 1` fechava a caixa em cima da letra. */
+  line-height: 1.3;
+  padding: 0 0.12em;
   text-transform: none;
   color: #111;
-  clip-path: inset(0 100% 0 0);
+  /* O recorte da revelação precisa de folga nos QUATRO lados. Com
+     `inset(0 100% 0 0)` só a direita abria, e o floreio do "A" — que sai
+     da caixa pela esquerda e por baixo — ficava cortado mesmo depois da
+     animação terminar. */
+  clip-path: inset(-35% 100% -35% -14%);
   transition: clip-path 1.6s cubic-bezier(0.6, 0, 0.3, 1) 1.2s;
 }
 
 .pp-palco section[data-visto] .pp-assina {
-  clip-path: inset(0 -10% 0 0);
+  clip-path: inset(-35% -12% -35% -14%);
 }
 
 .pp-cta {
@@ -2960,6 +2967,41 @@
   }
 }
 
+/* Em tela larga, os dois destinos lado a lado em vez de empilhados.
+
+   Empilhados, o texto ficava preso em 70ch no meio da tela e sobrava um
+   terço de vazio à direita, enquanto as peças — que são o que explica o
+   canal — apareciam pequenas num canto. Em duas colunas o espaço é todo
+   usado, a peça sobe para cima do texto e cada destino vira um bloco
+   que se lê inteiro sem o olho atravessar a tela. */
+@media (min-width: 1100px) {
+  .pp-pontob-lista {
+    grid-template-columns: 1fr 1fr;
+    /* Duas faixas: a das peças e a do texto. O `subgrid` abaixo faz as
+       duas colunas usarem ESTAS faixas em vez de cada uma medir a sua —
+       é o que põe "WHATSAPP" e "PÁGINA DE VENDAS" na mesma linha, mesmo
+       com o navegador sendo o dobro da altura do ícone. Sem isso cada
+       título nasce onde a peça de cima terminou, e o olho lê desalinho. */
+    grid-template-rows: auto auto;
+    align-items: start;
+    gap: clamp(2rem, 4vw, 4.5rem);
+  }
+  .pp-pontob-linha {
+    grid-row: span 2;
+    grid-template-columns: 1fr;
+    grid-template-rows: subgrid;
+    gap: clamp(1.25rem, 2.5vh, 1.75rem);
+  }
+  /* As peças apoiadas no chão da faixa, não no teto: alinhadas por baixo
+     elas dividem a mesma base com o título que vem logo abaixo. */
+  .pp-pontob-linha > :first-child {
+    align-self: end;
+  }
+  .pp-pontob-linha p {
+    max-width: 44ch;
+  }
+}
+
 .pp-wa {
   position: relative;
   display: flex;
@@ -3152,6 +3194,34 @@
   padding: clamp(1.4rem, 2.2vw, 2.2rem) clamp(1.2rem, 2vw, 2rem) 0;
 }
 
+.pp-plano-corpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Só vale com os três lado a lado: empilhados, cada cartão já é lido
+   sozinho e as faixas comuns não têm o que alinhar — seria só um
+   row-gap zerado grudando um cartão no outro.
+
+   Lado a lado é outra história: a fórmula do Premium ocupa duas linhas
+   e empurrava só o preço dele para baixo, e as pílulas "Entregas da
+   assessoria" nasciam em três alturas diferentes. Comparar os planos
+   com o olho, que é a razão desta tela existir, ficava impossível.
+   As cinco faixas — nome, fórmula, preço, descrição e corpo — passam a
+   ser as mesmas para os três. */
+@media (min-width: 1024px) {
+  .pp-planos {
+    grid-template-rows: auto auto auto auto 1fr;
+    row-gap: 0;
+  }
+  .pp-plano {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
+}
+
 .pp-plano h3 {
   font-family: var(--f-texto), sans-serif;
   font-weight: 800;
@@ -3188,12 +3258,13 @@
 }
 
 .pp-plano-desc {
-  margin-top: 0.8rem;
+  margin-top: 0.9rem;
+  padding-bottom: 0.4rem;
   display: grid;
-  gap: 0.7rem;
-  font-size: 0.74rem;
-  line-height: 1.45;
-  color: #e3e6ec;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #cfd5e2;
 }
 
 .pp-plano-bloco {
@@ -3213,9 +3284,9 @@
 
 .pp-plano-bloco ul {
   margin: 0.7rem 0 0;
-  gap: 0.1rem;
-  font-size: 0.72rem;
-  color: #e3e6ec;
+  gap: 0.22rem;
+  font-size: 0.74rem;
+  color: #aab2c1;
 }
 
 .pp-plano-bloco li::before {
@@ -3381,3 +3452,4 @@
     width: clamp(180px, 22vw, 320px);
   }
 }
+

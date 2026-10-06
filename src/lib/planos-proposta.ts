@@ -48,8 +48,8 @@ export const PLANOS: Plano[] = [
     preco: 3000,
     cartao: {
       descricao: [
-        "Uma assessoria estratégica para empresas que querem organizar o marketing, sair do improviso e ter uma direção clara para crescer no digital, mas que possuem estrutura interna para executar parte da produção de conteúdo.",
-        "No plano Grow Basic, a MR Grow entrega o planejamento mensal, o direcionamento estratégico dos conteúdos, um pacote base de artes para manter a rede social ativa e organizada, além da estruturação e gestão das campanhas de tráfego pago. A parte de vídeos funciona de forma direcionada: a Grow desenvolve os scripts estratégicos, apresenta para aprovação e, após aprovados, o cliente fica responsável pela gravação e envio dos materiais. Com os vídeos captados, a Grow utiliza esses conteúdos dentro da estratégia de comunicação e anúncios.",
+        "Para quem já tem quem execute parte do conteúdo e precisa de direção, não de mão de obra.",
+        "A MR Grow planeja o mês, dirige os temas e cuida do tráfego. Os roteiros de vídeo saem daqui; a gravação fica com você.",
       ],
       blocos: [
         {
@@ -113,8 +113,8 @@ export const PLANOS: Plano[] = [
     preco: 4000,
     cartao: {
       descricao: [
-        "O plano mais recomendado da MR Grow para empresas que querem profissionalizar sua presença digital, gerar mais demanda e parar de depender de conteúdos feitos no improviso. O Grow Pro foi desenhado para marcas que precisam de uma operação completa de marketing, mas ainda não precisam de uma estrutura premium com múltiplas fontes de tráfego e maior volume de captação.",
-        "Aqui, a MR Grow assume a estratégia, o planejamento, a criação dos conteúdos, os roteiros, a edição dos vídeos, a gestão do tráfego pago e o acompanhamento mensal da performance. É o plano ideal para empresas que querem ter uma comunicação mais forte, uma rede social mais organizada, anúncios rodando com inteligência e uma presença digital capaz de atrair, educar e converter novos clientes. Por isso, o Grow Pro é o nosso plano campeão: ele entrega o equilíbrio perfeito entre estratégia, execução e performance.",
+        "O plano campeão da casa, e o mais recomendado: a MR Grow assume tudo — estratégia, conteúdo, roteiro, captação, edição e tráfego.",
+        "Para quem quer uma operação completa de marketing sem montar equipe interna, com a rede organizada e os anúncios rodando com inteligência.",
       ],
       blocos: [
         {
@@ -176,9 +176,8 @@ export const PLANOS: Plano[] = [
     preco: 7000,
     cartao: {
       descricao: [
-        "Uma assessoria completa para empresas que querem aumentar a presença digital, acelerar a geração de demanda e trabalhar o marketing com mais frequência, profundidade e performance.",
-        "O plano Grow Premium foi desenvolvido para marcas que precisam de mais volume de conteúdo, mais acompanhamento estratégico e mais fontes de tráfego para crescer com consistência no digital.",
-        "Aqui, a MR Grow atua com uma operação mais intensa, unindo planejamento estratégico, produção de conteúdo, captação presencial, tráfego pago em Meta Ads e Google Ads, além de análises constantes para fortalecer o posicionamento e ampliar as oportunidades de venda.",
+        "Quase o dobro de conteúdo, duas fontes de tráfego e duas captações presenciais por mês.",
+        "Para quem quer acelerar a geração de demanda, e não apenas manter a presença — com análise constante e mais espaço para testar.",
       ],
       blocos: [
         {
