@@ -23,6 +23,11 @@ export const metadata: Metadata = {
   description:
     "Assessoria de marketing completa: planejamento estratégico, produção de conteúdo para redes sociais, roteiro e edição de vídeo e gestão de tráfego no Meta e no Google.",
   alternates: { canonical: "/" },
+  verification: {
+    other: {
+      "business-profile-verification": "KsnBnza8-1YU4b5pJL2ah-l5o85-LkkfjKf7LL9RNMw",
+    },
+  },
 };
 
 const JSON_LD = {
