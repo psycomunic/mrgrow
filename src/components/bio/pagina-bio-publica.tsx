@@ -260,7 +260,7 @@ export function PaginaBioPublica({
               <img
                 src={pagina.avatar_url}
                 alt={pagina.titulo}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-top"
               />
             ) : (
               <span
