@@ -21,6 +21,7 @@ export const MENU: ItemMenu[] = [
   { href: "/painel/metricas", rotulo: "Métricas", icone: "BarChart3", recurso: "metricas", grupo: "Operação" },
   { href: "/painel/projetos", rotulo: "Projetos", icone: "FolderKanban", recurso: "projetos", grupo: "Operação" },
   { href: "/painel/tarefas", rotulo: "Tarefas", icone: "CircleCheckBig", recurso: "tarefas", grupo: "Operação" },
+  { href: "/painel/bio", rotulo: "Páginas de Bio", icone: "Link2", recurso: "bio", grupo: "Operação" },
 
   { href: "/painel/crm", rotulo: "CRM", icone: "Filter", recurso: "crm", grupo: "Comercial" },
   { href: "/painel/clientes", rotulo: "Clientes", icone: "Building2", recurso: "clientes", grupo: "Comercial" },

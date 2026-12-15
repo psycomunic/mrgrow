@@ -2,13 +2,13 @@
 
 import {
   BarChart3, Building2, CircleCheckBig, CircleDollarSign, FileBarChart, FileText, Filter,
-  FolderKanban, LayoutDashboard, Plug, Settings, Users, Wallet, Zap,
+  FolderKanban, LayoutDashboard, Link2, Plug, Settings, Users, Wallet, Zap,
   type LucideIcon,
 } from "lucide-react";
 
 const MAPA: Record<string, LucideIcon> = {
   LayoutDashboard, BarChart3, FolderKanban, CircleCheckBig, Filter, Building2,
-  FileText, CircleDollarSign, Wallet, Plug, Zap, FileBarChart, Users, Settings,
+  FileText, CircleDollarSign, Wallet, Plug, Zap, FileBarChart, Users, Settings, Link2,
 };
 
 export function Icone({ nome, className }: { nome: string; className?: string }) {

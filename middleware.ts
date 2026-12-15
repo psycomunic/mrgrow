@@ -8,8 +8,24 @@ const ROTAS_PRIVADAS = ["/painel", "/portal"];
 const ROTAS_AUTH = ["/entrar", "/cadastro", "/recuperar-senha"];
 
 export async function middleware(request: NextRequest) {
-  const { resposta, user, configurado } = await atualizarSessao(request);
+  const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0];
   const { pathname } = request.nextUrl;
+
+  /* Subdomínio dedicado para páginas de bio (`bio.mrgrowagencia.com.br/<slug>`).
+     Reescreve internamente para `/bio/<slug>` mantendo a URL limpa no navegador. */
+  if (host === "bio.mrgrowagencia.com.br" || host.startsWith("bio.")) {
+    if (pathname === "/") {
+      return NextResponse.redirect("https://mrgrowagencia.com.br");
+    }
+    if (!pathname.startsWith("/bio/") && !pathname.startsWith("/api/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/bio${pathname}`;
+      return NextResponse.rewrite(url);
+    }
+    return NextResponse.next();
+  }
+
+  const { resposta, user, configurado } = await atualizarSessao(request);
 
   const ehPrivada = ROTAS_PRIVADAS.some((r) => pathname.startsWith(r));
   const ehAuth = ROTAS_AUTH.some((r) => pathname.startsWith(r));
