@@ -58,7 +58,7 @@ export function EditorBio({
 }) {
   const router = useRouter();
   const [salvando, iniciarSalvar] = useTransition();
-  const [enviandoImg, setEnviandoImg] = useState<"avatar" | "capa" | null>(null);
+  const [enviandoImg, setEnviandoImg] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("perfil");
   const [copiado, setCopiado] = useState(false);
 
@@ -101,11 +101,13 @@ export function EditorBio({
       titulo:
         tipo === "whatsapp"
           ? "Agendar pelo WhatsApp"
-          : tipo === "mapa"
-            ? "Como chegar"
-            : tipo === "divisor"
-              ? "Seção"
-              : "Novo link",
+          : tipo === "destaque"
+            ? "Banner em destaque"
+            : tipo === "mapa"
+              ? "Horários & Localização"
+              : tipo === "divisor"
+                ? "CONHEÇA NOSSOS SERVIÇOS"
+                : "Novo serviço / link",
       subtitulo: null,
       url: tipo === "divisor" ? null : tipo === "whatsapp" ? "https://wa.me/" : "https://",
       icone: tipo === "whatsapp" ? "whatsapp" : tipo === "mapa" ? "map-pin" : "link",
@@ -157,6 +159,25 @@ export function EditorBio({
       }
       atualizar(campo === "avatar" ? "avatar_url" : "capa_url", res.url);
       toast.success(campo === "avatar" ? "Avatar atualizado!" : "Capa atualizada!");
+    } finally {
+      setEnviandoImg(null);
+    }
+  }
+
+  async function aoEnviarImagemLink(linkId: string, arquivo: File | undefined) {
+    if (!arquivo) return;
+    setEnviandoImg(linkId);
+    try {
+      const fd = new FormData();
+      fd.append("arquivo", arquivo);
+      if (rascunho.cliente_id) fd.append("cliente_id", rascunho.cliente_id);
+      const res = await enviarImagemBio(fd);
+      if (!res.ok) {
+        toast.error(res.erro);
+        return;
+      }
+      editarLink(linkId, { imagem_url: res.url });
+      toast.success("Imagem do banner atualizada!");
     } finally {
       setEnviandoImg(null);
     }
@@ -491,11 +512,19 @@ export function EditorBio({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => adicionarLink("whatsapp")}
+                    onClick={() => adicionarLink("destaque")}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3 py-1.5 text-xs font-semibold text-concha"
                   >
                     <Plus className="size-3.5" />
-                    Botão WhatsApp
+                    Banner destaque
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => adicionarLink("whatsapp")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-borda bg-concha px-3 py-1.5 text-xs font-semibold text-tinta hover:bg-papel"
+                  >
+                    <Plus className="size-3.5" />
+                    Card / WhatsApp
                   </button>
                   <button
                     type="button"
@@ -641,6 +670,38 @@ export function EditorBio({
                                 ))}
                               </select>
                             </div>
+                          </div>
+                        )}
+
+                        {link.tipo !== "divisor" && link.tipo !== "mapa" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-borda/80 bg-superficie px-3 py-2">
+                            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-borda bg-concha text-[10px] text-cinza">
+                              {link.imagem_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={link.imagem_url} alt="" className="size-full object-cover" />
+                              ) : (
+                                "Sem foto"
+                              )}
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-borda bg-concha px-2.5 py-1 text-[11px] font-semibold text-tinta hover:bg-papel">
+                              <Upload className="size-3" />
+                              {enviandoImg === link.id ? "Enviando..." : "Subir imagem do banner"}
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={(e) => void aoEnviarImagemLink(link.id, e.target.files?.[0])}
+                              />
+                            </label>
+                            {link.imagem_url && (
+                              <button
+                                type="button"
+                                onClick={() => editarLink(link.id, { imagem_url: null })}
+                                className="text-[11px] text-cinza hover:text-red-500"
+                              >
+                                Remover imagem
+                              </button>
+                            )}
                           </div>
                         )}
 
