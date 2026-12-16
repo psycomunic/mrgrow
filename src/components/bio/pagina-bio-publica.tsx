@@ -283,37 +283,49 @@ export function PaginaBioPublica({
             }
             aoClicarLink(link);
           }}
-          className={`group flex w-full items-stretch gap-3.5 overflow-hidden rounded-[22px] p-3.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
+          className={`group relative flex w-full items-stretch gap-3.5 overflow-hidden rounded-[24px] p-3.5 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
             fotoNaEsquerda ? "flex-row-reverse" : "flex-row"
           }`}
           style={
             ehEscuro
               ? {
-                  backgroundColor: cor,
+                  backgroundColor: "rgba(74, 41, 26, 0.78)",
                   backgroundImage:
-                    "radial-gradient(ellipse 90% 80% at 15% 0%, rgba(255,236,214,0.14), transparent 60%), linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.12) 100%)",
+                    "linear-gradient(135deg, rgba(255,244,230,0.16) 0%, rgba(255,244,230,0.03) 42%, rgba(28,14,8,0.22) 100%)",
                   color: "#faf6f0",
-                  border: "1px solid rgba(255, 240, 224, 0.14)",
-                  boxShadow: "0 16px 34px -18px rgba(45, 24, 14, 0.58)",
+                  border: "1px solid rgba(255, 236, 210, 0.28)",
+                  boxShadow:
+                    "inset 0 1px 1px rgba(255,248,238,0.32), inset 0 -1px 0 rgba(0,0,0,0.25), 0 18px 36px -18px rgba(42, 22, 12, 0.62)",
                 }
               : {
-                  backgroundColor: preset.superficie,
+                  backgroundColor: "rgba(255, 252, 247, 0.56)",
                   backgroundImage:
-                    "linear-gradient(155deg, rgba(255,252,247,0.72) 0%, rgba(228,219,206,0.92) 100%)",
+                    "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(244,236,225,0.44) 50%, rgba(226,213,196,0.52) 100%)",
                   color: preset.texto,
-                  border: `1px solid ${preset.borda}`,
+                  border: "1px solid rgba(255, 255, 255, 0.72)",
                   boxShadow:
-                    "inset 0 1px 0 rgba(255,255,255,0.65), 0 12px 26px -18px rgba(45, 24, 14, 0.25)",
+                    "inset 0 1px 1px rgba(255,255,255,0.92), inset 0 -1px 0 rgba(90,52,34,0.08), 0 16px 34px -18px rgba(58, 34, 20, 0.28)",
                 }
           }
         >
-          {/* Coluna de texto + botão pill */}
-          <div className="flex min-w-0 flex-1 flex-col justify-between py-1 text-left">
+          {/* Reflexo diagonal sutil de vidro */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -left-10 -top-12 h-28 w-44 rotate-12 rounded-full blur-2xl"
+            style={{
+              backgroundColor: ehEscuro
+                ? "rgba(255, 226, 186, 0.14)"
+                : "rgba(255, 255, 255, 0.65)",
+            }}
+          />
+
+          {/* Coluna de texto + botão pill de alto destaque */}
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between py-1 text-left">
             <div>
               <h3
                 className="text-[18px] font-semibold leading-tight tracking-tight"
                 style={{
-                  color: ehEscuro ? "#faf6f0" : cor,
+                  color: ehEscuro ? "#fffaf3" : cor,
                 }}
               >
                 {link.titulo}
@@ -322,7 +334,7 @@ export function PaginaBioPublica({
                 <p
                   className="mt-1.5 line-clamp-3 text-[12px] leading-[1.45]"
                   style={{
-                    color: ehEscuro ? "rgba(250, 246, 240, 0.84)" : preset.textoSuave,
+                    color: ehEscuro ? "rgba(255, 248, 240, 0.86)" : preset.textoSuave,
                   }}
                 >
                   {link.subtitulo}
@@ -330,17 +342,31 @@ export function PaginaBioPublica({
               )}
             </div>
 
-            <div className="mt-3">
+            <div className="mt-3.5">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-transform duration-150 group-hover:translate-x-0.5"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] transition-all duration-200 group-hover:scale-[1.03]"
                 style={
                   ehEscuro
-                    ? { backgroundColor: "#f2ede6", color: cor }
-                    : { backgroundColor: cor, color: "#faf6f0" }
+                    ? {
+                        backgroundImage:
+                          "linear-gradient(135deg, #fbf0dc 0%, #e9c996 55%, #d6a96a 100%)",
+                        color: "#2b160c",
+                        border: "1px solid rgba(255, 250, 240, 0.7)",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 22px -8px rgba(0,0,0,0.45)",
+                      }
+                    : {
+                        backgroundImage:
+                          "linear-gradient(135deg, #4f2a19 0%, #7d4628 52%, #b07443 100%)",
+                        color: "#fffaf3",
+                        border: "1px solid rgba(255, 224, 188, 0.32)",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,235,210,0.4), 0 10px 22px -8px rgba(90, 52, 34, 0.58)",
+                      }
                 }
               >
                 {textoBotao}
-                <ArrowUpRight className="size-3" />
+                <ArrowUpRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </span>
             </div>
           </div>
@@ -450,13 +476,17 @@ export function PaginaBioPublica({
               )}
             </div>
 
-            {/* Card flutuante de prova social / atalho rápido */}
+            {/* Card flutuante de prova social / atalho rápido (vidro fosco) */}
             <div className="relative z-10 -mt-14 px-5">
               <div
-                className="mx-auto flex max-w-[330px] flex-col items-center rounded-[20px] px-4 py-3 text-center shadow-[0_14px_34px_-16px_rgba(45,24,14,0.32)] backdrop-blur-md"
+                className="mx-auto flex max-w-[338px] flex-col items-center rounded-[22px] px-4 py-3.5 text-center backdrop-blur-xl"
                 style={{
-                  backgroundColor: "rgba(228, 219, 206, 0.94)",
-                  border: `1px solid ${preset.borda}`,
+                  backgroundColor: "rgba(255, 251, 245, 0.62)",
+                  backgroundImage:
+                    "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(232,221,206,0.52) 100%)",
+                  border: "1px solid rgba(255, 255, 255, 0.78)",
+                  boxShadow:
+                    "inset 0 1px 1px rgba(255,255,255,0.9), 0 16px 36px -16px rgba(45, 24, 14, 0.34)",
                 }}
               >
                 <div className="flex items-center gap-2.5">
@@ -496,9 +526,16 @@ export function PaginaBioPublica({
                   onClick={(e) => {
                     if (modoPreview) e.preventDefault();
                   }}
-                  className="-mb-6 mt-2.5 inline-flex items-center gap-1.5 rounded-full px-5 py-1.5 text-[11px] font-bold tracking-[0.06em] text-[#faf6f0] shadow-md transition-transform hover:scale-[1.02]"
-                  style={{ backgroundColor: cor }}
+                  className="-mb-7 mt-3 inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#fffaf3] transition-transform duration-150 hover:scale-[1.03]"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(135deg, #4f2a19 0%, #7f482a 52%, #b57945 100%)",
+                    border: "1px solid rgba(255, 232, 200, 0.45)",
+                    boxShadow:
+                      "inset 0 1px 0 rgba(255,240,220,0.45), 0 14px 28px -10px rgba(90, 52, 34, 0.72)",
+                  }}
                 >
+                  <MessageCircle className="size-3.5" />
                   Agende seu horário
                   <ArrowUpRight className="size-3.5" />
                 </a>
@@ -619,12 +656,16 @@ export function PaginaBioPublica({
               }}
             >
               <div
-                className={`relative z-10 rounded-[24px] px-6 py-6 text-center shadow-xl ${
+                className={`relative z-10 rounded-[24px] px-6 py-6 text-center backdrop-blur-xl ${
                   pagina.avatar_url ? "-mt-14" : ""
                 }`}
                 style={{
-                  backgroundColor: "rgba(245, 240, 232, 0.96)",
-                  border: `1px solid ${preset.borda}`,
+                  backgroundColor: "rgba(255, 251, 245, 0.78)",
+                  backgroundImage:
+                    "linear-gradient(145deg, rgba(255,255,255,0.86) 0%, rgba(240,231,218,0.72) 100%)",
+                  border: "1px solid rgba(255, 255, 255, 0.8)",
+                  boxShadow:
+                    "inset 0 1px 1px rgba(255,255,255,0.92), 0 20px 44px -18px rgba(26, 12, 6, 0.45)",
                   color: preset.texto,
                 }}
               >
@@ -660,11 +701,18 @@ export function PaginaBioPublica({
                   onClick={(e) => {
                     if (modoPreview) e.preventDefault();
                   }}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#faf6f0] shadow-md transition-transform hover:scale-[1.01]"
-                  style={{ backgroundColor: cor }}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#fffaf3] transition-transform duration-150 hover:scale-[1.02]"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(135deg, #4f2a19 0%, #7f482a 52%, #b57945 100%)",
+                    border: "1px solid rgba(255, 232, 200, 0.45)",
+                    boxShadow:
+                      "inset 0 1px 0 rgba(255,240,220,0.45), 0 14px 28px -10px rgba(90, 52, 34, 0.72)",
+                  }}
                 >
                   <MessageCircle className="size-4" />
                   Fale comigo no WhatsApp
+                  <ArrowUpRight className="size-4" />
                 </a>
 
                 {mapaLink?.url && (
