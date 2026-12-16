@@ -290,14 +290,20 @@ export function PaginaBioPublica({
             ehEscuro
               ? {
                   backgroundColor: cor,
+                  backgroundImage:
+                    "radial-gradient(ellipse 90% 80% at 15% 0%, rgba(255,236,214,0.14), transparent 60%), linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.12) 100%)",
                   color: "#faf6f0",
-                  boxShadow: "0 14px 30px -18px rgba(45, 24, 14, 0.55)",
+                  border: "1px solid rgba(255, 240, 224, 0.14)",
+                  boxShadow: "0 16px 34px -18px rgba(45, 24, 14, 0.58)",
                 }
               : {
                   backgroundColor: preset.superficie,
+                  backgroundImage:
+                    "linear-gradient(155deg, rgba(255,252,247,0.72) 0%, rgba(228,219,206,0.92) 100%)",
                   color: preset.texto,
                   border: `1px solid ${preset.borda}`,
-                  boxShadow: "0 10px 24px -18px rgba(45, 24, 14, 0.22)",
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,255,255,0.65), 0 12px 26px -18px rgba(45, 24, 14, 0.25)",
                 }
           }
         >
@@ -368,6 +374,9 @@ export function PaginaBioPublica({
 
     let contadorCard = 0;
 
+    const texturaPapel =
+      "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
+
     return (
       <div
         className={
@@ -376,20 +385,37 @@ export function PaginaBioPublica({
             : "min-h-dvh w-full sm:py-8"
         }
         style={{
-          backgroundColor: modoPreview ? preset.fundo : "#dfd6ca",
+          backgroundColor: modoPreview ? preset.fundo : "#d9cec0",
+          backgroundImage: modoPreview
+            ? undefined
+            : "radial-gradient(ellipse 70% 50% at 20% 10%, rgba(255,248,238,0.65), transparent 60%), radial-gradient(ellipse 60% 50% at 85% 90%, rgba(138,104,78,0.22), transparent 65%)",
         }}
       >
         <div
           className={
             modoPreview
-              ? "mx-auto w-full"
-              : "mx-auto w-full max-w-[440px] overflow-hidden sm:rounded-[34px] sm:shadow-[0_28px_80px_-24px_rgba(45,24,14,0.38)]"
+              ? "relative mx-auto w-full"
+              : "relative mx-auto w-full max-w-[440px] overflow-hidden sm:rounded-[34px] sm:shadow-[0_28px_80px_-24px_rgba(45,24,14,0.42)]"
           }
           style={{
             backgroundColor: preset.fundo,
+            backgroundImage: [
+              "radial-gradient(ellipse 95% 32% at 15% 32%, rgba(210, 189, 162, 0.34), transparent 68%)",
+              "radial-gradient(ellipse 85% 28% at 92% 58%, rgba(196, 170, 140, 0.28), transparent 65%)",
+              "radial-gradient(ellipse 90% 26% at 10% 80%, rgba(215, 195, 170, 0.32), transparent 70%)",
+              "linear-gradient(180deg, #f5f0e8 0%, #efe8dd 48%, #ebe2d5 100%)",
+            ].join(", "),
             color: preset.texto,
           }}
         >
+          {/* Textura sutil de papel algodão / linho em toda a página */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-0 opacity-[0.06] mix-blend-multiply"
+            style={{ backgroundImage: texturaPapel, backgroundSize: "220px 220px" }}
+          />
+
+          <div className="relative z-10">
           {/* 1. HERO FULL-BLEED COM RETRATO EDITORIAL */}
           <section className="relative w-full overflow-hidden">
             <div className="relative h-[430px] w-full overflow-hidden">
@@ -527,8 +553,13 @@ export function PaginaBioPublica({
           {pagina.bio && (
             <section className="px-4 pt-7">
               <div
-                className="rounded-[26px] px-6 py-8 text-center shadow-[0_18px_40px_-20px_rgba(45,24,14,0.55)]"
-                style={{ backgroundColor: cor, color: "#faf6f0" }}
+                className="relative overflow-hidden rounded-[26px] border border-white/10 px-6 py-8 text-center shadow-[0_18px_40px_-20px_rgba(45,24,14,0.58)]"
+                style={{
+                  backgroundColor: cor,
+                  backgroundImage:
+                    "radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255,232,208,0.16), transparent 65%), linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.16) 100%)",
+                  color: "#faf6f0",
+                }}
               >
                 <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#e4dbce]/80">
                   Sobre mim
@@ -559,17 +590,20 @@ export function PaginaBioPublica({
           {/* 5. SEÇÃO DE FECHAMENTO FULL-BLEED ("Ficou com alguma dúvida?") */}
           <section className="relative mt-8 overflow-hidden rounded-t-[28px]">
             {pagina.avatar_url && (
-              <div className="relative h-[380px] w-full overflow-hidden">
+              <div
+                className="relative h-[460px] w-full overflow-hidden"
+                style={{ backgroundColor: cor }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={pagina.avatar_url}
                   alt={pagina.titulo}
-                  className="h-full w-full object-cover object-top"
+                  className="h-full w-full object-cover object-[50%_18%]"
                 />
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-44"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
                   style={{
-                    background: `linear-gradient(180deg, transparent 0%, ${cor}ee 95%)`,
+                    background: `linear-gradient(180deg, transparent 0%, ${cor}e6 88%, ${cor} 100%)`,
                   }}
                 />
               </div>
@@ -577,14 +611,19 @@ export function PaginaBioPublica({
 
             <div
               className="px-5 pb-8 pt-1"
-              style={{ backgroundColor: pagina.avatar_url ? cor : "transparent" }}
+              style={{
+                backgroundColor: pagina.avatar_url ? cor : "transparent",
+                backgroundImage: pagina.avatar_url
+                  ? "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.14) 100%)"
+                  : undefined,
+              }}
             >
               <div
                 className={`relative z-10 rounded-[24px] px-6 py-6 text-center shadow-xl ${
-                  pagina.avatar_url ? "-mt-28" : ""
+                  pagina.avatar_url ? "-mt-14" : ""
                 }`}
                 style={{
-                  backgroundColor: "rgba(242, 237, 230, 0.96)",
+                  backgroundColor: "rgba(245, 240, 232, 0.96)",
                   border: `1px solid ${preset.borda}`,
                   color: preset.texto,
                 }}
@@ -681,6 +720,7 @@ export function PaginaBioPublica({
               </div>
             )}
           </footer>
+          </div>
         </div>
       </div>
     );
