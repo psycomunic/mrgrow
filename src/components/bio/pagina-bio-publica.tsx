@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Calendar,
   Camera,
+  Clock,
   Globe,
   GraduationCap,
   Instagram,
@@ -25,7 +26,7 @@ import {
 } from "@/lib/bio-temas";
 
 const SERIFA_EDITORIAL =
-  "'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', Georgia, serif";
+  "'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 
 function IconeLink({
   nome,
@@ -129,9 +130,6 @@ export function PaginaBioPublica({
   const preset =
     PRESETS_TEMA_BIO[pagina.tema.preset] ?? PRESETS_TEMA_BIO.estetica_nude;
   const cor = pagina.tema.cor_destaque || preset.corPadrao;
-  const estilo = pagina.tema.estilo_botao;
-  const usaSerifa =
-    pagina.tema.preset === "estetica_nude" || pagina.tema.preset === "luxo_escuro";
   const registrouView = useRef(false);
 
   useEffect(() => {
@@ -140,9 +138,9 @@ export function PaginaBioPublica({
     registrarEvento(pagina.id, "visualizacao");
   }, [modoPreview, pagina.id]);
 
-  const raioBotao = estilo === "pilula" ? "rounded-full" : "rounded-2xl";
   const linksVisiveis = pagina.links.filter((l) => l.ativo);
   const redes = pagina.redes_sociais ?? {};
+  const modoEditorial = Boolean(pagina.capa_url);
 
   const atalhosSociais = [
     redes.instagram
@@ -161,20 +159,20 @@ export function PaginaBioPublica({
           icon: <MessageCircle className="size-4" />,
         }
       : null,
-    redes.youtube
-      ? {
-          id: "youtube",
-          href: redes.youtube,
-          rotulo: "YouTube",
-          icon: <Youtube className="size-4" />,
-        }
-      : null,
     redes.maps
       ? {
           id: "maps",
           href: redes.maps,
           rotulo: "Localização",
           icon: <MapPin className="size-4" />,
+        }
+      : null,
+    redes.youtube
+      ? {
+          id: "youtube",
+          href: redes.youtube,
+          rotulo: "YouTube",
+          icon: <Youtube className="size-4" />,
         }
       : null,
     redes.site
@@ -215,6 +213,485 @@ export function PaginaBioPublica({
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     MODO BIO COLLECTION EDITORIAL (Hero full-bleed + Cards alternados
+     em dois tons + Bloco "Quem é" + Rodapé full-bleed com foto)
+     ═══════════════════════════════════════════════════════════════ */
+  if (modoEditorial) {
+    const mapaLink = linksVisiveis.find((l) => l.tipo === "mapa");
+    const itensPrincipais = linksVisiveis.filter((l) => l.tipo !== "mapa");
+
+    // Separa os primeiros destaques (antes da seção "Quem é") do restante dos serviços
+    const idxPrimeiroDivisor = itensPrincipais.findIndex(
+      (l, i) => l.tipo === "divisor" && i > 0,
+    );
+    const blocoTopo =
+      idxPrimeiroDivisor > 0
+        ? itensPrincipais.slice(0, idxPrimeiroDivisor)
+        : itensPrincipais.slice(0, 3);
+    const blocoRestante =
+      idxPrimeiroDivisor > 0
+        ? itensPrincipais.slice(idxPrimeiroDivisor)
+        : itensPrincipais.slice(3);
+
+    const fotosMini = linksVisiveis
+      .filter((l) => l.imagem_url)
+      .slice(0, 3)
+      .map((l) => l.imagem_url as string);
+
+    const whatsappPrincipal = redes.whatsapp
+      ? montarLinkWhatsapp(
+          redes.whatsapp,
+          `Olá ${pagina.titulo}! Vim pelo seu link da bio e gostaria de tirar uma dúvida.`,
+        )
+      : itensPrincipais.find((l) => l.tipo === "whatsapp")?.url || "#";
+
+    const renderizarCardEditorial = (link: LinkBio, indiceVisual: number) => {
+      if (link.tipo === "divisor") {
+        return (
+          <div key={link.id} className="px-2 pb-1 pt-5 text-center">
+            <h2
+              className="text-[22px] font-medium leading-tight tracking-tight"
+              style={{ color: cor, fontFamily: SERIFA_EDITORIAL }}
+            >
+              {link.titulo}
+            </h2>
+          </div>
+        );
+      }
+
+      const ehEscuro = link.destaque || indiceVisual % 2 === 1;
+      const fotoNaEsquerda = indiceVisual % 2 === 1;
+      const temFoto = Boolean(link.imagem_url);
+      const textoBotao =
+        link.tipo === "whatsapp"
+          ? "AGENDAR"
+          : link.tipo === "destaque"
+            ? "QUERO SABER MAIS"
+            : "SAIBA MAIS";
+
+      return (
+        <a
+          key={link.id}
+          href={modoPreview ? undefined : resolverUrlLink(link)}
+          target={modoPreview ? undefined : "_blank"}
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            if (modoPreview) {
+              e.preventDefault();
+              return;
+            }
+            aoClicarLink(link);
+          }}
+          className={`group flex w-full items-stretch gap-3.5 overflow-hidden rounded-[22px] p-3.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
+            fotoNaEsquerda ? "flex-row-reverse" : "flex-row"
+          }`}
+          style={
+            ehEscuro
+              ? {
+                  backgroundColor: cor,
+                  color: "#faf6f0",
+                  boxShadow: "0 14px 30px -18px rgba(45, 24, 14, 0.55)",
+                }
+              : {
+                  backgroundColor: preset.superficie,
+                  color: preset.texto,
+                  border: `1px solid ${preset.borda}`,
+                  boxShadow: "0 10px 24px -18px rgba(45, 24, 14, 0.22)",
+                }
+          }
+        >
+          {/* Coluna de texto + botão pill */}
+          <div className="flex min-w-0 flex-1 flex-col justify-between py-1 text-left">
+            <div>
+              <h3
+                className="text-[18px] font-semibold leading-tight tracking-tight"
+                style={{
+                  color: ehEscuro ? "#faf6f0" : cor,
+                }}
+              >
+                {link.titulo}
+              </h3>
+              {link.subtitulo && (
+                <p
+                  className="mt-1.5 line-clamp-3 text-[12px] leading-[1.45]"
+                  style={{
+                    color: ehEscuro ? "rgba(250, 246, 240, 0.84)" : preset.textoSuave,
+                  }}
+                >
+                  {link.subtitulo}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-3">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-transform duration-150 group-hover:translate-x-0.5"
+                style={
+                  ehEscuro
+                    ? { backgroundColor: "#f2ede6", color: cor }
+                    : { backgroundColor: cor, color: "#faf6f0" }
+                }
+              >
+                {textoBotao}
+                <ArrowUpRight className="size-3" />
+              </span>
+            </div>
+          </div>
+
+          {/* Foto editorial grande enquadrada no card */}
+          {temFoto ? (
+            <div className="relative h-[126px] w-[118px] shrink-0 overflow-hidden rounded-[16px] bg-black/10 shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={link.imagem_url!}
+                alt={link.titulo}
+                className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+              />
+            </div>
+          ) : (
+            <div
+              className="flex h-[112px] w-[96px] shrink-0 items-center justify-center rounded-[16px]"
+              style={{
+                backgroundColor: ehEscuro
+                  ? "rgba(255,255,255,0.12)"
+                  : `${cor}14`,
+                color: ehEscuro ? "#faf6f0" : cor,
+              }}
+            >
+              <IconeLink nome={link.icone} tipo={link.tipo} className="size-7" />
+            </div>
+          )}
+        </a>
+      );
+    };
+
+    let contadorCard = 0;
+
+    return (
+      <div
+        className={
+          modoPreview
+            ? "min-h-full w-full overflow-y-auto"
+            : "min-h-dvh w-full sm:py-8"
+        }
+        style={{
+          backgroundColor: modoPreview ? preset.fundo : "#dfd6ca",
+        }}
+      >
+        <div
+          className={
+            modoPreview
+              ? "mx-auto w-full"
+              : "mx-auto w-full max-w-[440px] overflow-hidden sm:rounded-[34px] sm:shadow-[0_28px_80px_-24px_rgba(45,24,14,0.38)]"
+          }
+          style={{
+            backgroundColor: preset.fundo,
+            color: preset.texto,
+          }}
+        >
+          {/* 1. HERO FULL-BLEED COM RETRATO EDITORIAL */}
+          <section className="relative w-full overflow-hidden">
+            <div className="relative h-[430px] w-full overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={pagina.capa_url!}
+                alt={pagina.titulo}
+                className="h-full w-full object-cover object-top"
+              />
+              {/* Gradiente superior suave + fusão cremosa na base */}
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 h-24"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(42,26,18,0.38) 0%, transparent 100%)",
+                }}
+              />
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-44"
+                style={{
+                  background: `linear-gradient(180deg, transparent 0%, ${preset.fundo}cc 68%, ${preset.fundo} 100%)`,
+                }}
+              />
+
+              {/* Selo da marca no topo */}
+              {pagina.subtitulo && (
+                <div className="absolute inset-x-0 top-5 flex justify-center px-4">
+                  <span className="rounded-full border border-white/30 bg-black/25 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white backdrop-blur-md">
+                    {pagina.subtitulo}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Card flutuante de prova social / atalho rápido */}
+            <div className="relative z-10 -mt-14 px-5">
+              <div
+                className="mx-auto flex max-w-[330px] flex-col items-center rounded-[20px] px-4 py-3 text-center shadow-[0_14px_34px_-16px_rgba(45,24,14,0.32)] backdrop-blur-md"
+                style={{
+                  backgroundColor: "rgba(228, 219, 206, 0.94)",
+                  border: `1px solid ${preset.borda}`,
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  {fotosMini.length > 0 && (
+                    <div className="flex -space-x-2">
+                      {fotosMini.map((src, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={i}
+                          src={src}
+                          alt=""
+                          className="size-8 rounded-full border-2 border-[#f2ede6] object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <div className="text-left">
+                    <p
+                      className="text-xs font-bold leading-tight"
+                      style={{ color: cor }}
+                    >
+                      Beleza com naturalidade
+                    </p>
+                    <p
+                      className="text-[10px] leading-tight"
+                      style={{ color: preset.textoSuave }}
+                    >
+                      Atendimento humanizado · RJ
+                    </p>
+                  </div>
+                </div>
+
+                <a
+                  href={modoPreview ? undefined : whatsappPrincipal}
+                  target={modoPreview ? undefined : "_blank"}
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (modoPreview) e.preventDefault();
+                  }}
+                  className="-mb-6 mt-2.5 inline-flex items-center gap-1.5 rounded-full px-5 py-1.5 text-[11px] font-bold tracking-[0.06em] text-[#faf6f0] shadow-md transition-transform hover:scale-[1.02]"
+                  style={{ backgroundColor: cor }}
+                >
+                  Agende seu horário
+                  <ArrowUpRight className="size-3.5" />
+                </a>
+              </div>
+            </div>
+
+            {/* Nome principal editorial + redes */}
+            <div className="px-5 pt-9 text-center">
+              <h1
+                className="text-[40px] font-bold leading-[1.02] tracking-tight"
+                style={{ color: cor }}
+              >
+                {pagina.titulo}
+              </h1>
+
+              {atalhosSociais.length > 0 && (
+                <div className="mt-4 flex items-center justify-center gap-2.5">
+                  {atalhosSociais.map((item) => (
+                    <a
+                      key={item.id}
+                      href={modoPreview ? undefined : item.href}
+                      target={modoPreview ? undefined : "_blank"}
+                      rel="noopener noreferrer"
+                      aria-label={item.rotulo}
+                      onClick={(e) => {
+                        if (modoPreview) e.preventDefault();
+                      }}
+                      className="flex size-9 items-center justify-center rounded-full border transition-transform hover:-translate-y-0.5"
+                      style={{
+                        borderColor: preset.borda,
+                        backgroundColor: preset.superficie,
+                        color: cor,
+                      }}
+                    >
+                      {item.icon}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 2. BANNERS PRINCIPAIS (ALTERNADOS EM AREIA E MARROM CAFÉ) */}
+          <section className="space-y-3.5 px-4 pt-6">
+            {blocoTopo.map((link) => {
+              const idx = link.tipo === "divisor" ? 0 : contadorCard++;
+              return renderizarCardEditorial(link, idx);
+            })}
+          </section>
+
+          {/* 3. BLOCO ESCURO "QUEM É" (HISTÓRIA & AUTORIDADE) */}
+          {pagina.bio && (
+            <section className="px-4 pt-7">
+              <div
+                className="rounded-[26px] px-6 py-8 text-center shadow-[0_18px_40px_-20px_rgba(45,24,14,0.55)]"
+                style={{ backgroundColor: cor, color: "#faf6f0" }}
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#e4dbce]/80">
+                  Sobre mim
+                </p>
+                <h2
+                  className="mt-1.5 text-[24px] font-normal leading-tight"
+                  style={{ fontFamily: SERIFA_EDITORIAL }}
+                >
+                  Quem é <strong className="font-bold">{pagina.titulo}</strong>
+                </h2>
+                <p className="mx-auto mt-4 max-w-[34ch] whitespace-pre-line text-[13px] leading-relaxed text-[#f2ede6]/90">
+                  {pagina.bio}
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* 4. BANNERS DOS PROCEDIMENTOS / SERVIÇOS */}
+          {blocoRestante.length > 0 && (
+            <section className="space-y-3.5 px-4 pt-4">
+              {blocoRestante.map((link) => {
+                const idx = link.tipo === "divisor" ? 0 : contadorCard++;
+                return renderizarCardEditorial(link, idx);
+              })}
+            </section>
+          )}
+
+          {/* 5. SEÇÃO DE FECHAMENTO FULL-BLEED ("Ficou com alguma dúvida?") */}
+          <section className="relative mt-8 overflow-hidden rounded-t-[28px]">
+            {pagina.avatar_url && (
+              <div className="relative h-[380px] w-full overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pagina.avatar_url}
+                  alt={pagina.titulo}
+                  className="h-full w-full object-cover object-top"
+                />
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-44"
+                  style={{
+                    background: `linear-gradient(180deg, transparent 0%, ${cor}ee 95%)`,
+                  }}
+                />
+              </div>
+            )}
+
+            <div
+              className="px-5 pb-8 pt-1"
+              style={{ backgroundColor: pagina.avatar_url ? cor : "transparent" }}
+            >
+              <div
+                className={`relative z-10 rounded-[24px] px-6 py-6 text-center shadow-xl ${
+                  pagina.avatar_url ? "-mt-28" : ""
+                }`}
+                style={{
+                  backgroundColor: "rgba(242, 237, 230, 0.96)",
+                  border: `1px solid ${preset.borda}`,
+                  color: preset.texto,
+                }}
+              >
+                <h2
+                  className="text-[24px] font-normal leading-tight"
+                  style={{ color: cor, fontFamily: SERIFA_EDITORIAL }}
+                >
+                  Ficou com <br />
+                  alguma <strong className="font-bold">dúvida?</strong>
+                </h2>
+
+                {mapaLink?.subtitulo ? (
+                  <p
+                    className="mt-3 whitespace-pre-line text-[12px] leading-relaxed"
+                    style={{ color: preset.textoSuave }}
+                  >
+                    {mapaLink.subtitulo}
+                  </p>
+                ) : (
+                  <p
+                    className="mt-2.5 text-[12px] leading-relaxed"
+                    style={{ color: preset.textoSuave }}
+                  >
+                    Clique abaixo para falar diretamente pelo WhatsApp e tirar
+                    todas as suas dúvidas.
+                  </p>
+                )}
+
+                <a
+                  href={modoPreview ? undefined : whatsappPrincipal}
+                  target={modoPreview ? undefined : "_blank"}
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (modoPreview) e.preventDefault();
+                  }}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#faf6f0] shadow-md transition-transform hover:scale-[1.01]"
+                  style={{ backgroundColor: cor }}
+                >
+                  <MessageCircle className="size-4" />
+                  Fale comigo no WhatsApp
+                </a>
+
+                {mapaLink?.url && (
+                  <a
+                    href={modoPreview ? undefined : resolverUrlLink(mapaLink)}
+                    target={modoPreview ? undefined : "_blank"}
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (modoPreview) {
+                        e.preventDefault();
+                        return;
+                      }
+                      aoClicarLink(mapaLink);
+                    }}
+                    className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold underline-offset-4 hover:underline"
+                    style={{ color: cor }}
+                  >
+                    <MapPin className="size-3.5" />
+                    Abrir endereço no Google Maps
+                  </a>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Rodapé */}
+          <footer
+            className="px-5 py-5 text-center text-[11px]"
+            style={{
+              backgroundColor: preset.fundo,
+              color: preset.textoSuave,
+            }}
+          >
+            <p className="inline-flex items-center gap-1.5 opacity-80">
+              <Clock className="size-3" />
+              {pagina.titulo} · Todos os direitos reservados
+            </p>
+            {pagina.tema.mostrar_marca_agencia && (
+              <div className="mt-2">
+                <a
+                  href={modoPreview ? undefined : "https://mrgrowagencia.com.br"}
+                  target={modoPreview ? undefined : "_blank"}
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (modoPreview) e.preventDefault();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-[10px] font-medium opacity-75 transition-opacity hover:opacity-100"
+                  style={{ borderColor: preset.borda }}
+                >
+                  <span>Feito por</span>
+                  <strong style={{ color: cor }}>MR Grow</strong>
+                </a>
+              </div>
+            )}
+          </footer>
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     MODO CLÁSSICO (quando o cliente não definiu foto de capa hero)
+     ═══════════════════════════════════════════════════════════════ */
+  const raioBotao =
+    pagina.tema.estilo_botao === "pilula" ? "rounded-full" : "rounded-2xl";
+
   return (
     <div
       className={
@@ -229,26 +706,8 @@ export function PaginaBioPublica({
       }}
     >
       <div className="mx-auto flex w-full max-w-[440px] flex-col items-center">
-        {/* Capa opcional */}
-        {pagina.capa_url && (
-          <div
-            className="mb-4 h-32 w-full overflow-hidden rounded-3xl border shadow-sm"
-            style={{ borderColor: preset.borda }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={pagina.capa_url}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          </div>
-        )}
-
-        {/* Avatar com aro fino e sombra suave */}
         <div
-          className={`relative flex size-[104px] items-center justify-center overflow-hidden rounded-full border-2 p-1 shadow-[0_14px_34px_-14px_rgba(42,33,27,0.35)] ${
-            pagina.capa_url ? "-mt-16" : ""
-          }`}
+          className="relative flex size-24 items-center justify-center overflow-hidden rounded-full border-2 p-1 shadow-md"
           style={{
             borderColor: cor,
             backgroundColor: preset.escuro ? "#171412" : "#faf7f2",
@@ -263,313 +722,49 @@ export function PaginaBioPublica({
                 className="h-full w-full object-cover object-top"
               />
             ) : (
-              <span
-                className="text-2xl font-semibold tracking-tight"
-                style={{
-                  color: cor,
-                  fontFamily: usaSerifa ? SERIFA_EDITORIAL : undefined,
-                }}
-              >
+              <span className="text-2xl font-bold" style={{ color: cor }}>
                 {iniciais(pagina.titulo || "MG")}
               </span>
             )}
           </div>
         </div>
 
-        {/* Nome, subtítulo e card de boas-vindas */}
-        <div className="mt-4 w-full text-center">
+        <div className="mt-4 text-center">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">
+            {pagina.titulo || "Nome do cliente"}
+          </h1>
           {pagina.subtitulo && (
             <p
-              className="text-[11px] font-semibold uppercase tracking-[0.22em]"
+              className="mt-1 text-xs font-semibold uppercase tracking-[0.14em]"
               style={{ color: cor }}
             >
               {pagina.subtitulo}
             </p>
           )}
-          <h1
-            className="mt-1.5 text-[28px] font-normal leading-tight tracking-[0.04em]"
-            style={{
-              fontFamily: usaSerifa ? SERIFA_EDITORIAL : undefined,
-              fontWeight: usaSerifa ? 500 : 800,
-            }}
-          >
-            {pagina.titulo || "Nome do cliente"}
-          </h1>
-
           {pagina.bio && (
-            <div
-              className="mx-auto mt-4 w-full rounded-2xl border px-5 py-4 text-center shadow-[0_10px_28px_-18px_rgba(42,33,27,0.22)] backdrop-blur-sm"
-              style={{
-                borderColor: preset.borda,
-                backgroundColor: preset.escuro
-                  ? "rgba(255,255,255,0.04)"
-                  : "rgba(235, 227, 213, 0.55)",
-              }}
+            <p
+              className="mx-auto mt-3 max-w-[36ch] whitespace-pre-line text-sm leading-relaxed"
+              style={{ color: preset.textoSuave }}
             >
-              <p
-                className="whitespace-pre-line text-[13px] leading-relaxed"
-                style={{ color: preset.textoSuave }}
-              >
-                {pagina.bio}
-              </p>
-            </div>
+              {pagina.bio}
+            </p>
           )}
         </div>
 
-        {/* Ícones de redes sociais */}
-        {atalhosSociais.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-            {atalhosSociais.map((item) => (
-              <a
-                key={item.id}
-                href={modoPreview ? undefined : item.href}
-                target={modoPreview ? undefined : "_blank"}
-                rel="noopener noreferrer"
-                aria-label={item.rotulo}
-                title={item.rotulo}
-                onClick={(e) => {
-                  if (modoPreview) e.preventDefault();
-                }}
-                className="flex size-10 items-center justify-center rounded-full border transition-all duration-150 hover:-translate-y-0.5 active:scale-95"
-                style={{
-                  backgroundColor: preset.superficie,
-                  borderColor: preset.borda,
-                  color: cor,
-                }}
-              >
-                {item.icon}
-              </a>
-            ))}
-          </div>
-        )}
-
-        {/* Lista de banners e links */}
-        <div className="mt-6 flex w-full flex-col gap-3.5">
+        <div className="mt-6 flex w-full flex-col gap-3">
           {linksVisiveis.map((link) => {
-            // 1. Divisor editorial de seção
             if (link.tipo === "divisor") {
               return (
-                <div key={link.id} className="flex items-center gap-3 pb-1 pt-3">
-                  <div
-                    className="h-px flex-1"
-                    style={{ backgroundColor: preset.borda }}
-                  />
-                  <span
-                    className="text-[11px] font-medium uppercase tracking-[0.22em]"
-                    style={{
-                      color: preset.texto,
-                      fontFamily: usaSerifa ? SERIFA_EDITORIAL : undefined,
-                    }}
-                  >
+                <div key={link.id} className="flex items-center gap-3 py-2">
+                  <div className="h-px flex-1" style={{ backgroundColor: preset.borda }} />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: preset.textoSuave }}>
                     {link.titulo}
                   </span>
-                  <div
-                    className="h-px flex-1"
-                    style={{ backgroundColor: preset.borda }}
-                  />
+                  <div className="h-px flex-1" style={{ backgroundColor: preset.borda }} />
                 </div>
               );
             }
-
-            // 2. Banner Full-Bleed Editorial (destaque com imagem)
-            if (link.tipo === "destaque" && link.imagem_url) {
-              return (
-                <a
-                  key={link.id}
-                  href={modoPreview ? undefined : resolverUrlLink(link)}
-                  target={modoPreview ? undefined : "_blank"}
-                  rel="noopener noreferrer"
-                  onClick={(e) => {
-                    if (modoPreview) {
-                      e.preventDefault();
-                      return;
-                    }
-                    aoClicarLink(link);
-                  }}
-                  className="group relative flex min-h-[126px] w-full items-end overflow-hidden rounded-[22px] border p-5 text-left shadow-[0_14px_34px_-16px_rgba(24,18,12,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
-                  style={{ borderColor: `${cor}66` }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={link.imagem_url}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        "linear-gradient(95deg, rgba(24,18,14,0.88) 0%, rgba(24,18,14,0.68) 55%, rgba(24,18,14,0.22) 100%)",
-                    }}
-                  />
-                  <div className="relative z-10 flex w-full items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]"
-                        style={{
-                          backgroundColor: `${cor}dd`,
-                          color: "#ffffff",
-                        }}
-                      >
-                        <IconeLink
-                          nome={link.icone}
-                          tipo={link.tipo}
-                          className="size-3"
-                        />
-                        Destaque
-                      </span>
-                      <span
-                        className="mt-2 block text-[19px] font-medium leading-snug text-[#fbf8f3]"
-                        style={{
-                          fontFamily: usaSerifa ? SERIFA_EDITORIAL : undefined,
-                        }}
-                      >
-                        {link.titulo}
-                      </span>
-                      {link.subtitulo && (
-                        <span className="mt-1 block text-xs leading-relaxed text-[#e8dfd2]">
-                          {link.subtitulo}
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    >
-                      <ArrowUpRight className="size-4" />
-                    </span>
-                  </div>
-                </a>
-              );
-            }
-
-            // 3. Banner de Serviço / Procedimento (foto circular sobreposta + card editorial com borda dourada)
-            if (link.imagem_url && link.tipo !== "mapa") {
-              return (
-                <a
-                  key={link.id}
-                  href={modoPreview ? undefined : resolverUrlLink(link)}
-                  target={modoPreview ? undefined : "_blank"}
-                  rel="noopener noreferrer"
-                  onClick={(e) => {
-                    if (modoPreview) {
-                      e.preventDefault();
-                      return;
-                    }
-                    aoClicarLink(link);
-                  }}
-                  className="group relative flex w-full items-center transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
-                >
-                  {/* Foto circular sobreposta à esquerda */}
-                  <div
-                    className="relative z-10 -mr-7 size-[84px] shrink-0 overflow-hidden rounded-full border-2 shadow-[0_10px_24px_-8px_rgba(42,33,27,0.38)]"
-                    style={{
-                      borderColor: cor,
-                      backgroundColor: preset.fundo,
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={link.imagem_url}
-                      alt={link.titulo}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-
-                  {/* Card horizontal com borda fina dourada */}
-                  <div
-                    className="flex min-h-[92px] flex-1 items-center gap-2.5 rounded-[24px] border py-3.5 pl-10 pr-4 text-left shadow-[0_8px_24px_-18px_rgba(42,33,27,0.28)] backdrop-blur-sm transition-colors"
-                    style={{
-                      backgroundColor: preset.superficie,
-                      borderColor: preset.borda,
-                    }}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span
-                        className="block text-[16px] font-medium leading-snug"
-                        style={{
-                          color: preset.texto,
-                          fontFamily: usaSerifa ? SERIFA_EDITORIAL : undefined,
-                        }}
-                      >
-                        {link.titulo}
-                      </span>
-                      {link.subtitulo && (
-                        <span
-                          className="mt-1 block text-[12px] leading-snug"
-                          style={{ color: preset.textoSuave }}
-                        >
-                          {link.subtitulo}
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="flex size-7 shrink-0 items-center justify-center rounded-full border transition-all duration-150 group-hover:translate-x-0.5"
-                      style={{
-                        borderColor: preset.borda,
-                        color: cor,
-                      }}
-                    >
-                      <ArrowUpRight className="size-3.5" />
-                    </span>
-                  </div>
-                </a>
-              );
-            }
-
-            // 4. Card Boutique de Endereço & Horário (mapa)
-            if (link.tipo === "mapa") {
-              return (
-                <a
-                  key={link.id}
-                  href={modoPreview ? undefined : resolverUrlLink(link)}
-                  target={modoPreview ? undefined : "_blank"}
-                  rel="noopener noreferrer"
-                  onClick={(e) => {
-                    if (modoPreview) {
-                      e.preventDefault();
-                      return;
-                    }
-                    aoClicarLink(link);
-                  }}
-                  className="group mt-1 flex w-full flex-col items-center rounded-2xl border px-5 py-4 text-center shadow-[0_12px_28px_-18px_rgba(42,33,27,0.25)] transition-all duration-150 hover:-translate-y-0.5"
-                  style={{
-                    backgroundColor: preset.superficie,
-                    borderColor: preset.borda,
-                  }}
-                >
-                  <span
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em]"
-                    style={{ color: cor }}
-                  >
-                    <MapPin className="size-3.5" />
-                    {link.titulo}
-                  </span>
-                  {link.subtitulo && (
-                    <span
-                      className="mt-2 whitespace-pre-line text-xs leading-relaxed"
-                      style={{ color: preset.textoSuave }}
-                    >
-                      {link.subtitulo}
-                    </span>
-                  )}
-                  <span
-                    className="mt-3 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors"
-                    style={{
-                      borderColor: preset.borda,
-                      color: preset.texto,
-                    }}
-                  >
-                    Abrir no Google Maps
-                    <ArrowUpRight className="size-3" />
-                  </span>
-                </a>
-              );
-            }
-
-            // 5. Botão padrão / CTA em destaque
             const ehDestaque = link.destaque || link.tipo === "destaque";
-            const ehContorno = estilo === "contorno" && !ehDestaque;
-
             return (
               <a
                 key={link.id}
@@ -583,82 +778,27 @@ export function PaginaBioPublica({
                   }
                   aoClicarLink(link);
                 }}
-                className={`group flex w-full items-center gap-3.5 border px-4 py-3.5 transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] ${raioBotao}`}
+                className={`group flex w-full items-center gap-3.5 border px-4 py-3.5 transition-all duration-150 hover:-translate-y-0.5 ${raioBotao}`}
                 style={
                   ehDestaque
-                    ? {
-                        backgroundColor: cor,
-                        borderColor: cor,
-                        color: preset.botaoTextoDestaque,
-                        boxShadow: `0 12px 28px -12px ${cor}aa`,
-                      }
-                    : {
-                        backgroundColor: ehContorno ? "transparent" : preset.superficie,
-                        borderColor: ehContorno ? cor : preset.borda,
-                        color: preset.texto,
-                      }
+                    ? { backgroundColor: cor, borderColor: cor, color: preset.botaoTextoDestaque }
+                    : { backgroundColor: preset.superficie, borderColor: preset.borda, color: preset.texto }
                 }
               >
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                  style={
-                    ehDestaque
-                      ? { backgroundColor: "rgba(255,255,255,0.18)" }
-                      : { backgroundColor: `${cor}1a`, color: cor }
-                  }
-                >
-                  <IconeLink
-                    nome={link.icone}
-                    tipo={link.tipo}
-                    className="size-4"
-                  />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={ehDestaque ? { backgroundColor: "rgba(255,255,255,0.18)" } : { backgroundColor: `${cor}1a`, color: cor }}>
+                  <IconeLink nome={link.icone} tipo={link.tipo} className="size-4" />
                 </span>
-
                 <span className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-sm font-semibold leading-snug">
-                    {link.titulo}
-                  </span>
+                  <span className="block truncate text-sm font-semibold">{link.titulo}</span>
                   {link.subtitulo && (
-                    <span
-                      className="mt-0.5 block truncate text-xs"
-                      style={{
-                        color: ehDestaque
-                          ? `${preset.botaoTextoDestaque}d0`
-                          : preset.textoSuave,
-                      }}
-                    >
-                      {link.subtitulo}
-                    </span>
+                    <span className="mt-0.5 block truncate text-xs opacity-80">{link.subtitulo}</span>
                   )}
                 </span>
-
-                <ArrowUpRight className="size-4 shrink-0 opacity-65 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpRight className="size-4 shrink-0 opacity-65" />
               </a>
             );
           })}
         </div>
-
-        {/* Rodapé discreto MR Grow */}
-        {pagina.tema.mostrar_marca_agencia && (
-          <footer className="mt-10 pt-4 text-center">
-            <a
-              href={modoPreview ? undefined : "https://mrgrowagencia.com.br"}
-              target={modoPreview ? undefined : "_blank"}
-              rel="noopener noreferrer"
-              onClick={(e) => {
-                if (modoPreview) e.preventDefault();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium opacity-75 transition-opacity hover:opacity-100"
-              style={{
-                borderColor: preset.borda,
-                color: preset.textoSuave,
-              }}
-            >
-              <span>Feito por</span>
-              <strong style={{ color: preset.texto }}>MR Grow</strong>
-            </a>
-          </footer>
-        )}
       </div>
     </div>
   );

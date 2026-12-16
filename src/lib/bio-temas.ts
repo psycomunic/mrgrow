@@ -99,17 +99,16 @@ export type DefinicaoPreset = {
 export const PRESETS_TEMA_BIO: Record<PresetTemaBio, DefinicaoPreset> = {
   estetica_nude: {
     id: "estetica_nude",
-    nome: "Estética Nude",
-    descricao: "Editorial claro em tons creme, champagne e dourado envelhecido. Ideal para beleza e PMU.",
-    corPadrao: "#9c865e",
-    fundo: "#f7f4ee",
-    fundoGradiente:
-      "radial-gradient(ellipse 85% 45% at 50% -5%, rgba(212, 191, 158, 0.32), transparent 68%), radial-gradient(circle at 92% 38%, rgba(212, 191, 158, 0.2), transparent 40%), linear-gradient(180deg, #f8f5ef 0%, #f1ebe0 100%)",
-    superficie: "rgba(255, 253, 249, 0.88)",
-    borda: "rgba(156, 134, 94, 0.34)",
-    texto: "#2a211b",
-    textoSuave: "#68584a",
-    botaoTextoDestaque: "#ffffff",
+    nome: "Estética Editorial",
+    descricao: "Bio Collection em creme, areia e marrom café com hero full-bleed e cards alternados.",
+    corPadrao: "#5a3422",
+    fundo: "#f2ede6",
+    fundoGradiente: "linear-gradient(180deg, #f2ede6 0%, #ebe3d8 100%)",
+    superficie: "#e4dbce",
+    borda: "rgba(90, 52, 34, 0.14)",
+    texto: "#3d2317",
+    textoSuave: "#6f5547",
+    botaoTextoDestaque: "#faf6f0",
     escuro: false,
   },
   luxo_escuro: {
