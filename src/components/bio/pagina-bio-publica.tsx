@@ -246,6 +246,9 @@ export function PaginaBioPublica({
         )
       : itensPrincipais.find((l) => l.tipo === "whatsapp")?.url || "#";
 
+    const texturaPapel =
+      "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
+
     const renderizarCardEditorial = (link: LinkBio, indiceVisual: number) => {
       if (link.tipo === "divisor") {
         return (
@@ -283,49 +286,50 @@ export function PaginaBioPublica({
             }
             aoClicarLink(link);
           }}
-          className={`group relative flex w-full items-stretch gap-3.5 overflow-hidden rounded-[24px] p-3.5 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
+          className={`group relative flex w-full items-stretch gap-3.5 overflow-hidden rounded-[24px] p-3.5 backdrop-blur-2xl backdrop-saturate-150 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
             fotoNaEsquerda ? "flex-row-reverse" : "flex-row"
           }`}
           style={
             ehEscuro
               ? {
-                  backgroundColor: "rgba(74, 41, 26, 0.78)",
-                  backgroundImage:
-                    "linear-gradient(135deg, rgba(255,244,230,0.16) 0%, rgba(255,244,230,0.03) 42%, rgba(28,14,8,0.22) 100%)",
+                  backgroundColor: "rgba(56, 33, 22, 0.72)",
                   color: "#faf6f0",
-                  border: "1px solid rgba(255, 236, 210, 0.28)",
+                  border: "1px solid rgba(242, 228, 208, 0.28)",
                   boxShadow:
-                    "inset 0 1px 1px rgba(255,248,238,0.32), inset 0 -1px 0 rgba(0,0,0,0.25), 0 18px 36px -18px rgba(42, 22, 12, 0.62)",
+                    "inset 0 1px 1px rgba(255,248,238,0.34), inset 0 -1px 1px rgba(0,0,0,0.28), 0 20px 38px -18px rgba(32, 16, 8, 0.58)",
                 }
               : {
-                  backgroundColor: "rgba(255, 252, 247, 0.56)",
-                  backgroundImage:
-                    "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(244,236,225,0.44) 50%, rgba(226,213,196,0.52) 100%)",
+                  backgroundColor: "rgba(255, 253, 249, 0.42)",
                   color: preset.texto,
-                  border: "1px solid rgba(255, 255, 255, 0.72)",
+                  border: "1px solid rgba(255, 255, 255, 0.82)",
                   boxShadow:
-                    "inset 0 1px 1px rgba(255,255,255,0.92), inset 0 -1px 0 rgba(90,52,34,0.08), 0 16px 34px -18px rgba(58, 34, 20, 0.28)",
+                    "inset 0 1px 1px rgba(255,255,255,0.96), inset 0 -1px 1px rgba(90,52,34,0.08), 0 18px 36px -18px rgba(58, 34, 20, 0.26)",
                 }
           }
         >
-          {/* Reflexo diagonal sutil de vidro */}
+          {/* Textura fina interna + brilho de borda de vidro */}
           <span
             aria-hidden
-            className="pointer-events-none absolute -left-10 -top-12 h-28 w-44 rotate-12 rounded-full blur-2xl"
+            className="pointer-events-none absolute inset-0 opacity-[0.07] mix-blend-overlay"
+            style={{ backgroundImage: texturaPapel, backgroundSize: "180px 180px" }}
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-4 top-0 h-px"
             style={{
-              backgroundColor: ehEscuro
-                ? "rgba(255, 226, 186, 0.14)"
-                : "rgba(255, 255, 255, 0.65)",
+              background: ehEscuro
+                ? "linear-gradient(90deg, transparent, rgba(255,245,230,0.45), transparent)"
+                : "linear-gradient(90deg, transparent, rgba(255,255,255,0.98), transparent)",
             }}
           />
 
-          {/* Coluna de texto + botão pill de alto destaque */}
+          {/* Coluna de texto + botão pill tátil */}
           <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between py-1 text-left">
             <div>
               <h3
                 className="text-[18px] font-semibold leading-tight tracking-tight"
                 style={{
-                  color: ehEscuro ? "#fffaf3" : cor,
+                  color: ehEscuro ? "#fffaf3" : "#3a2015",
                 }}
               >
                 {link.titulo}
@@ -334,7 +338,7 @@ export function PaginaBioPublica({
                 <p
                   className="mt-1.5 line-clamp-3 text-[12px] leading-[1.45]"
                   style={{
-                    color: ehEscuro ? "rgba(255, 248, 240, 0.86)" : preset.textoSuave,
+                    color: ehEscuro ? "rgba(255, 248, 240, 0.86)" : "#5c4335",
                   }}
                 >
                   {link.subtitulo}
@@ -344,29 +348,41 @@ export function PaginaBioPublica({
 
             <div className="mt-3.5">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] transition-all duration-200 group-hover:scale-[1.03]"
+                className="relative inline-flex items-center gap-2 overflow-hidden rounded-full py-1.5 pl-4 pr-1.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-all duration-200 group-hover:scale-[1.03]"
                 style={
                   ehEscuro
                     ? {
-                        backgroundImage:
-                          "linear-gradient(135deg, #fbf0dc 0%, #e9c996 55%, #d6a96a 100%)",
-                        color: "#2b160c",
-                        border: "1px solid rgba(255, 250, 240, 0.7)",
+                        backgroundColor: "#f7f1e7",
+                        color: "#331b11",
+                        border: "1px solid rgba(255, 255, 255, 0.9)",
                         boxShadow:
-                          "inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 22px -8px rgba(0,0,0,0.45)",
+                          "inset 0 1px 0 rgba(255,255,255,1), 0 10px 22px -8px rgba(0,0,0,0.42)",
                       }
                     : {
-                        backgroundImage:
-                          "linear-gradient(135deg, #4f2a19 0%, #7d4628 52%, #b07443 100%)",
-                        color: "#fffaf3",
-                        border: "1px solid rgba(255, 224, 188, 0.32)",
+                        backgroundColor: "#331b11",
+                        color: "#faf5ed",
+                        border: "1px solid rgba(255, 244, 230, 0.2)",
                         boxShadow:
-                          "inset 0 1px 0 rgba(255,235,210,0.4), 0 10px 22px -8px rgba(90, 52, 34, 0.58)",
+                          "inset 0 1px 0 rgba(255,255,255,0.18), 0 10px 22px -8px rgba(51, 27, 17, 0.55)",
                       }
                 }
               >
-                {textoBotao}
-                <ArrowUpRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-overlay"
+                  style={{ backgroundImage: texturaPapel, backgroundSize: "120px 120px" }}
+                />
+                <span className="relative z-10">{textoBotao}</span>
+                <span
+                  className="relative z-10 flex size-5 items-center justify-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5"
+                  style={
+                    ehEscuro
+                      ? { backgroundColor: "#331b11", color: "#faf5ed" }
+                      : { backgroundColor: "#e8d7c0", color: "#331b11" }
+                  }
+                >
+                  <ArrowUpRight className="size-3" />
+                </span>
               </span>
             </div>
           </div>
@@ -400,9 +416,6 @@ export function PaginaBioPublica({
 
     let contadorCard = 0;
 
-    const texturaPapel =
-      "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
-
     return (
       <div
         className={
@@ -434,12 +447,34 @@ export function PaginaBioPublica({
             color: preset.texto,
           }}
         >
-          {/* Textura sutil de papel algodão / linho em toda a página */}
+          {/* Textura sutil de papel algodão / linho + formas arquitetônicas suaves
+              atrás dos cards para o vidro fosco refratar profundidade real */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 z-0 opacity-[0.06] mix-blend-multiply"
             style={{ backgroundImage: texturaPapel, backgroundSize: "220px 220px" }}
           />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          >
+            <div
+              className="absolute -left-24 top-[480px] h-72 w-72 rounded-full blur-3xl"
+              style={{ backgroundColor: "rgba(168, 128, 92, 0.34)" }}
+            />
+            <div
+              className="absolute -right-20 top-[680px] h-80 w-80 rounded-full blur-3xl"
+              style={{ backgroundColor: "rgba(116, 74, 48, 0.22)" }}
+            />
+            <div
+              className="absolute -left-16 top-[1180px] h-80 w-80 rounded-full blur-3xl"
+              style={{ backgroundColor: "rgba(176, 138, 102, 0.34)" }}
+            />
+            <div
+              className="absolute -right-24 top-[1560px] h-72 w-72 rounded-full blur-3xl"
+              style={{ backgroundColor: "rgba(128, 84, 54, 0.24)" }}
+            />
+          </div>
 
           <div className="relative z-10">
           {/* 1. HERO FULL-BLEED COM RETRATO EDITORIAL */}
@@ -479,14 +514,12 @@ export function PaginaBioPublica({
             {/* Card flutuante de prova social / atalho rápido (vidro fosco) */}
             <div className="relative z-10 -mt-14 px-5">
               <div
-                className="mx-auto flex max-w-[338px] flex-col items-center rounded-[22px] px-4 py-3.5 text-center backdrop-blur-xl"
+                className="mx-auto flex max-w-[338px] flex-col items-center rounded-[22px] px-4 py-3.5 text-center backdrop-blur-2xl backdrop-saturate-150"
                 style={{
-                  backgroundColor: "rgba(255, 251, 245, 0.62)",
-                  backgroundImage:
-                    "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(232,221,206,0.52) 100%)",
-                  border: "1px solid rgba(255, 255, 255, 0.78)",
+                  backgroundColor: "rgba(255, 252, 247, 0.46)",
+                  border: "1px solid rgba(255, 255, 255, 0.86)",
                   boxShadow:
-                    "inset 0 1px 1px rgba(255,255,255,0.9), 0 16px 36px -16px rgba(45, 24, 14, 0.34)",
+                    "inset 0 1px 1px rgba(255,255,255,0.96), 0 18px 38px -16px rgba(45, 24, 14, 0.32)",
                 }}
               >
                 <div className="flex items-center gap-2.5">
@@ -506,13 +539,13 @@ export function PaginaBioPublica({
                   <div className="text-left">
                     <p
                       className="text-xs font-bold leading-tight"
-                      style={{ color: cor }}
+                      style={{ color: "#331b11" }}
                     >
                       Beleza com naturalidade
                     </p>
                     <p
                       className="text-[10px] leading-tight"
-                      style={{ color: preset.textoSuave }}
+                      style={{ color: "#5c4335" }}
                     >
                       Atendimento humanizado · RJ
                     </p>
@@ -526,18 +559,24 @@ export function PaginaBioPublica({
                   onClick={(e) => {
                     if (modoPreview) e.preventDefault();
                   }}
-                  className="-mb-7 mt-3 inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#fffaf3] transition-transform duration-150 hover:scale-[1.03]"
+                  className="relative -mb-7 mt-3 inline-flex items-center gap-2.5 overflow-hidden rounded-full py-2 pl-5 pr-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#faf5ed] transition-transform duration-150 hover:scale-[1.03]"
                   style={{
-                    backgroundImage:
-                      "linear-gradient(135deg, #4f2a19 0%, #7f482a 52%, #b57945 100%)",
-                    border: "1px solid rgba(255, 232, 200, 0.45)",
+                    backgroundColor: "#331b11",
+                    border: "1px solid rgba(242, 226, 204, 0.35)",
                     boxShadow:
-                      "inset 0 1px 0 rgba(255,240,220,0.45), 0 14px 28px -10px rgba(90, 52, 34, 0.72)",
+                      "inset 0 1px 0 rgba(255,255,255,0.22), 0 16px 30px -10px rgba(45, 22, 12, 0.68)",
                   }}
                 >
-                  <MessageCircle className="size-3.5" />
-                  Agende seu horário
-                  <ArrowUpRight className="size-3.5" />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-overlay"
+                    style={{ backgroundImage: texturaPapel, backgroundSize: "120px 120px" }}
+                  />
+                  <MessageCircle className="relative z-10 size-3.5 text-[#e8d7c0]" />
+                  <span className="relative z-10">Agende seu horário</span>
+                  <span className="relative z-10 flex size-6 items-center justify-center rounded-full bg-[#e8d7c0] text-[#331b11]">
+                    <ArrowUpRight className="size-3.5" />
+                  </span>
                 </a>
               </div>
             </div>
@@ -586,28 +625,34 @@ export function PaginaBioPublica({
             })}
           </section>
 
-          {/* 3. BLOCO ESCURO "QUEM É" (HISTÓRIA & AUTORIDADE) */}
+          {/* 3. BLOCO ESCURO "QUEM É" (VIDRO FUMÊ TEXTURIZADO) */}
           {pagina.bio && (
             <section className="px-4 pt-7">
               <div
-                className="relative overflow-hidden rounded-[26px] border border-white/10 px-6 py-8 text-center shadow-[0_18px_40px_-20px_rgba(45,24,14,0.58)]"
+                className="relative overflow-hidden rounded-[26px] px-6 py-8 text-center backdrop-blur-2xl backdrop-saturate-150"
                 style={{
-                  backgroundColor: cor,
-                  backgroundImage:
-                    "radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255,232,208,0.16), transparent 65%), linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.16) 100%)",
+                  backgroundColor: "rgba(51, 27, 17, 0.84)",
+                  border: "1px solid rgba(242, 228, 208, 0.24)",
+                  boxShadow:
+                    "inset 0 1px 1px rgba(255,248,238,0.28), 0 20px 44px -20px rgba(32, 16, 8, 0.62)",
                   color: "#faf6f0",
                 }}
               >
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#e4dbce]/80">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-overlay"
+                  style={{ backgroundImage: texturaPapel, backgroundSize: "180px 180px" }}
+                />
+                <p className="relative z-10 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#e4dbce]/80">
                   Sobre mim
                 </p>
                 <h2
-                  className="mt-1.5 text-[24px] font-normal leading-tight"
+                  className="relative z-10 mt-1.5 text-[24px] font-normal leading-tight"
                   style={{ fontFamily: SERIFA_EDITORIAL }}
                 >
                   Quem é <strong className="font-bold">{pagina.titulo}</strong>
                 </h2>
-                <p className="mx-auto mt-4 max-w-[34ch] whitespace-pre-line text-[13px] leading-relaxed text-[#f2ede6]/90">
+                <p className="relative z-10 mx-auto mt-4 max-w-[34ch] whitespace-pre-line text-[13px] leading-relaxed text-[#f2ede6]/90">
                   {pagina.bio}
                 </p>
               </div>
@@ -656,22 +701,25 @@ export function PaginaBioPublica({
               }}
             >
               <div
-                className={`relative z-10 rounded-[24px] px-6 py-6 text-center backdrop-blur-xl ${
+                className={`relative z-10 overflow-hidden rounded-[24px] px-6 py-6 text-center backdrop-blur-2xl backdrop-saturate-150 ${
                   pagina.avatar_url ? "-mt-14" : ""
                 }`}
                 style={{
-                  backgroundColor: "rgba(255, 251, 245, 0.78)",
-                  backgroundImage:
-                    "linear-gradient(145deg, rgba(255,255,255,0.86) 0%, rgba(240,231,218,0.72) 100%)",
-                  border: "1px solid rgba(255, 255, 255, 0.8)",
+                  backgroundColor: "rgba(255, 252, 247, 0.72)",
+                  border: "1px solid rgba(255, 255, 255, 0.88)",
                   boxShadow:
-                    "inset 0 1px 1px rgba(255,255,255,0.92), 0 20px 44px -18px rgba(26, 12, 6, 0.45)",
+                    "inset 0 1px 1px rgba(255,255,255,0.96), 0 22px 48px -18px rgba(26, 12, 6, 0.48)",
                   color: preset.texto,
                 }}
               >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 opacity-[0.06] mix-blend-multiply"
+                  style={{ backgroundImage: texturaPapel, backgroundSize: "180px 180px" }}
+                />
                 <h2
-                  className="text-[24px] font-normal leading-tight"
-                  style={{ color: cor, fontFamily: SERIFA_EDITORIAL }}
+                  className="relative z-10 text-[24px] font-normal leading-tight"
+                  style={{ color: "#331b11", fontFamily: SERIFA_EDITORIAL }}
                 >
                   Ficou com <br />
                   alguma <strong className="font-bold">dúvida?</strong>
@@ -679,15 +727,15 @@ export function PaginaBioPublica({
 
                 {mapaLink?.subtitulo ? (
                   <p
-                    className="mt-3 whitespace-pre-line text-[12px] leading-relaxed"
-                    style={{ color: preset.textoSuave }}
+                    className="relative z-10 mt-3 whitespace-pre-line text-[12px] leading-relaxed"
+                    style={{ color: "#5c4335" }}
                   >
                     {mapaLink.subtitulo}
                   </p>
                 ) : (
                   <p
-                    className="mt-2.5 text-[12px] leading-relaxed"
-                    style={{ color: preset.textoSuave }}
+                    className="relative z-10 mt-2.5 text-[12px] leading-relaxed"
+                    style={{ color: "#5c4335" }}
                   >
                     Clique abaixo para falar diretamente pelo WhatsApp e tirar
                     todas as suas dúvidas.
@@ -701,18 +749,26 @@ export function PaginaBioPublica({
                   onClick={(e) => {
                     if (modoPreview) e.preventDefault();
                   }}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#fffaf3] transition-transform duration-150 hover:scale-[1.02]"
+                  className="relative z-10 mt-5 inline-flex w-full items-center justify-between overflow-hidden rounded-full py-2 pl-5 pr-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#faf5ed] transition-transform duration-150 hover:scale-[1.015]"
                   style={{
-                    backgroundImage:
-                      "linear-gradient(135deg, #4f2a19 0%, #7f482a 52%, #b57945 100%)",
-                    border: "1px solid rgba(255, 232, 200, 0.45)",
+                    backgroundColor: "#331b11",
+                    border: "1px solid rgba(242, 226, 204, 0.3)",
                     boxShadow:
-                      "inset 0 1px 0 rgba(255,240,220,0.45), 0 14px 28px -10px rgba(90, 52, 34, 0.72)",
+                      "inset 0 1px 0 rgba(255,255,255,0.2), 0 16px 30px -10px rgba(45, 22, 12, 0.65)",
                   }}
                 >
-                  <MessageCircle className="size-4" />
-                  Fale comigo no WhatsApp
-                  <ArrowUpRight className="size-4" />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-overlay"
+                    style={{ backgroundImage: texturaPapel, backgroundSize: "120px 120px" }}
+                  />
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    <MessageCircle className="size-4 text-[#e8d7c0]" />
+                    Fale comigo no WhatsApp
+                  </span>
+                  <span className="relative z-10 flex size-8 items-center justify-center rounded-full bg-[#e8d7c0] text-[#331b11]">
+                    <ArrowUpRight className="size-4" />
+                  </span>
                 </a>
 
                 {mapaLink?.url && (
