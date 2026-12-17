@@ -4,29 +4,27 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Search, User } from "lucide-react";
 import { Kpi } from "@/components/painel/kpi";
 import { Etiqueta } from "@/components/ui/etiqueta";
-import { brl, iniciais, multiplo, numero, slugificar } from "@/lib/utils";
+import { brl, iniciais, numero, slugificar } from "@/lib/utils";
 import { FichaCliente, TOM, ROTULO_STATUS, corSaude } from "./ficha";
 import { contratado, somarMrr } from "@/lib/rotulos";
 import type { ClienteCarteira } from "@/lib/clientes";
 
-type Ordem = "saude" | "fee" | "nome";
+type Ordem = "fee" | "vencimento" | "nome" | "saude";
 
 const FILTROS = [
-  { v: "todos", r: "Todos" },
   { v: "ativo", r: "Ativos" },
+  { v: "todos", r: "Todos" },
   { v: "onboarding", r: "Onboarding" },
   { v: "prospecto", r: "Prospectos" },
   { v: "pausado", r: "Pausados" },
-  /* Encerrado entrou junto com o histórico importado: são quase cinquenta
-     contas que já foram da casa, e sem filtro próprio elas só apareciam
-     misturadas em "Todos", empurrando a carteira viva para o fim da lista. */
   { v: "encerrado", r: "Encerrados" },
 ];
 
 const ORDENS: { v: Ordem; r: string }[] = [
-  { v: "saude", r: "Saúde" },
-  { v: "fee", r: "Fee" },
+  { v: "fee", r: "Valor" },
+  { v: "vencimento", r: "Vencimento" },
   { v: "nome", r: "Nome" },
+  { v: "saude", r: "Saúde" },
 ];
 
 /**
@@ -47,9 +45,9 @@ export function ListaClientes({
   /* O recorte pode vir do endereço: a rosca da visão geral leva para cá
      já filtrada por estágio, e chegar numa lista inteira obrigaria a
      procurar de novo o que se acabou de clicar. */
-  const [filtro, setFiltro] = useState(filtroInicial ?? "todos");
+  const [filtro, setFiltro] = useState(filtroInicial ?? "ativo");
   const [busca, setBusca] = useState("");
-  const [ordem, setOrdem] = useState<Ordem>("saude");
+  const [ordem, setOrdem] = useState<Ordem>("fee");
   const [aberto, setAberto] = useState<string | null>(
     () => clientes.find((c) => c.slug === aberturaInicial)?.id ?? null,
   );
@@ -61,8 +59,9 @@ export function ListaClientes({
       .filter((c) => (termo ? slugificar(c.nome).includes(termo) : true))
       .sort((a, b) => {
         if (ordem === "nome") return a.nome.localeCompare(b.nome, "pt-BR");
+        if (ordem === "vencimento") return a.dia_vencimento - b.dia_vencimento;
         if (ordem === "fee") return b.fee_mensal - a.fee_mensal;
-        return a.saude - b.saude; // pior saúde primeiro: é o que precisa de ação
+        return a.saude - b.saude;
       });
   }, [clientes, filtro, busca, ordem]);
 
@@ -198,18 +197,20 @@ export function ListaClientes({
 
               <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-borda pt-4 text-center">
                 <div>
-                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">Fee</dt>
+                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">Mensal</dt>
                   <dd className="mt-0.5 text-sm font-bold text-tinta">{brl(c.fee_mensal)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">ROAS</dt>
+                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">Vencimento</dt>
                   <dd className="mt-0.5 text-sm font-bold text-tinta">
-                    {c.roas ? multiplo(c.roas, 1) : "—"}
+                    Dia {String(c.dia_vencimento).padStart(2, "0")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">NPS</dt>
-                  <dd className="mt-0.5 text-sm font-bold text-tinta">{c.nps ?? "—"}</dd>
+                  <dt className="text-[10px] tracking-wide text-cinza-claro uppercase">Produto</dt>
+                  <dd className="mt-0.5 truncate text-xs font-bold text-tinta">
+                    {c.servico ?? c.segmento ?? "—"}
+                  </dd>
                 </div>
               </dl>
 

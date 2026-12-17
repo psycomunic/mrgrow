@@ -283,9 +283,9 @@ export function FichaCliente({
                     nota="no mês, pago às plataformas"
                   />
                   <Bloco
-                    rotulo="ROAS"
-                    valor={cliente.roas ? multiplo(cliente.roas, 1) : "—"}
-                    nota={cliente.roas ? "retorno sobre a mídia" : "sem dado sincronizado"}
+                    rotulo="Produto contratado"
+                    valor={cliente.servico ?? cliente.segmento ?? "—"}
+                    nota={cliente.forma_pagamento ? `Pagamento via ${cliente.forma_pagamento}` : "escopo do contrato"}
                   />
                 </section>
 
@@ -332,8 +332,8 @@ export function FichaCliente({
                       Icone={CalendarDays}
                     />
                     <Linha
-                      rotulo="NPS"
-                      valor={cliente.nps !== null ? `${cliente.nps} de 10` : "Ainda não medido"}
+                      rotulo="Vencimento"
+                      valor={`Todo dia ${String(cliente.dia_vencimento).padStart(2, "0")}${cliente.tempo_contrato_meses ? ` · contrato de ${cliente.tempo_contrato_meses} meses` : ""}`}
                       Icone={ArrowUpRight}
                     />
                   </dl>

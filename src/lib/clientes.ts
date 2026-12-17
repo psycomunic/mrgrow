@@ -22,6 +22,9 @@ export type ClienteCarteira = {
   inicio_contrato: string | null;
   fim_contrato: string | null;
   dia_vencimento: number;
+  servico: string | null;
+  forma_pagamento: string | null;
+  tempo_contrato_meses: number | null;
   responsavel: string | null;
   /* Campos que a tabela já tinha e nenhuma tela lia. */
   documento: string | null;
@@ -54,6 +57,9 @@ function carteiraDemo(): Carteira {
       nps: c.nps,
       roas: c.roas,
       dia_vencimento: c.dia_vencimento ?? 10,
+      servico: c.segmento ?? null,
+      forma_pagamento: "Pix",
+      tempo_contrato_meses: 6,
       responsavel: c.responsavel ?? null,
       documento: c.documento ?? null,
       percentual_sobre_investimento: c.percentual ?? 0,
@@ -90,6 +96,7 @@ type Linha = {
   inicio_contrato: string | null;
   fim_contrato: string | null;
   dia_vencimento: number | null;
+  campos_extras?: Record<string, unknown> | null;
   documento: string | null;
   percentual_sobre_investimento: number | string | null;
   observacoes: string | null;
@@ -111,7 +118,7 @@ export async function carregarCarteira(): Promise<Carteira> {
     const { data, error } = await db
       .from("clientes")
       .select(
-        "id, nome, slug, segmento, status, logo_url, fee_mensal, investimento_previsto, saude, nps, site, instagram, inicio_contrato, fim_contrato, dia_vencimento, documento, percentual_sobre_investimento, observacoes, perfis:responsavel_id(nome_completo), gestor:gestor_trafego_id(nome_completo), contatos:contato_principal_id(nome, email, telefone, cargo)",
+        "id, nome, slug, segmento, status, logo_url, fee_mensal, investimento_previsto, saude, nps, site, instagram, inicio_contrato, fim_contrato, dia_vencimento, campos_extras, documento, percentual_sobre_investimento, observacoes, perfis:responsavel_id(nome_completo), gestor:gestor_trafego_id(nome_completo), contatos:contato_principal_id(nome, email, telefone, cargo)",
       )
       .eq("organizacao_id", sessao.organizacaoId)
       .order("nome", { ascending: true });
@@ -132,6 +139,9 @@ export async function carregarCarteira(): Promise<Carteira> {
            conforme a cardinalidade que ele infere da chave. Normalizar aqui
            evita que cada tela trate os dois casos. */
         const ct = Array.isArray(c.contatos) ? c.contatos[0] : c.contatos;
+        const extras = (c.campos_extras && typeof c.campos_extras === "object"
+          ? c.campos_extras
+          : {}) as Record<string, unknown>;
         return {
           id: c.id,
           nome: c.nome,
@@ -151,6 +161,15 @@ export async function carregarCarteira(): Promise<Carteira> {
           inicio_contrato: c.inicio_contrato,
           fim_contrato: c.fim_contrato,
           dia_vencimento: c.dia_vencimento ?? 10,
+          servico: typeof extras.servico === "string" && extras.servico ? extras.servico : null,
+          forma_pagamento:
+            typeof extras.forma_pagamento === "string" && extras.forma_pagamento
+              ? extras.forma_pagamento
+              : null,
+          tempo_contrato_meses:
+            typeof extras.tempo_contrato_meses === "number"
+              ? extras.tempo_contrato_meses
+              : null,
           responsavel: p?.nome_completo ?? null,
           contato: ct
             ? {

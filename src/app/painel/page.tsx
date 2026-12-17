@@ -353,15 +353,26 @@ export default async function PaginaVisao({
             }
             dica="Soma dos fees mensais dos clientes ativos e em onboarding."
           />
-          <Kpi
-            rotulo="Investimento gerido"
-            dica="Quanto os clientes gastaram em anúncios no período, somando as contas Meta e Google conectadas. Esse dinheiro é deles e vai direto às plataformas."
-            valor={brl(t.investimento)}
-            icone={<Megaphone />}
-            variacao={delta("investimento")}
-            detalhe={`${numero(dias)} ${dias === 1 ? "dia" : "dias"}`}
-            serie={tracado(metricas.serie, "investimento")}
-          />
+          {clienteEscolhido ? (
+            <Kpi
+              rotulo="Investimento gerido"
+              dica="Quanto o cliente gastou em anúncios no período nas contas Meta e Google conectadas."
+              valor={brl(t.investimento)}
+              icone={<Megaphone />}
+              variacao={delta("investimento")}
+              detalhe={`${numero(dias)} ${dias === 1 ? "dia" : "dias"}`}
+              serie={tracado(metricas.serie, "investimento")}
+            />
+          ) : (
+            <Kpi
+              rotulo="Recebido no mês"
+              dica="Total de recebimentos já marcados como pagos na competência atual, comparado ao previsto."
+              valor={brl(caixaMes.recebido)}
+              tom="menta"
+              icone={<Wallet />}
+              detalhe={`de ${brl(previstoMes)} previsto · ${brl(Math.max(0, caixaMes.aReceber))} em aberto`}
+            />
+          )}
           <Kpi
             rotulo="Receita atribuída"
             dica="Vendas que as plataformas conseguiram ligar a um anúncio. Compras por outros caminhos não entram aqui, então o número real costuma ser maior."

@@ -41,7 +41,7 @@ function validar(d: DadosLancamento): string | null {
   if (d.pago_em && !/^\d{4}-\d{2}-\d{2}$/.test(d.pago_em)) return "Data de pagamento inválida.";
 
   if (!Number.isFinite(d.valor_pago) || d.valor_pago < 0) return "Valor pago inválido.";
-  if (d.valor_pago > d.valor) return "O valor pago não pode passar do valor do lançamento.";
+  if (d.valor_pago > 100_000_000) return "Valor pago fora da faixa.";
 
   if (d.forma_pagamento && !FORMAS_PAGAMENTO.includes(d.forma_pagamento as (typeof FORMAS_PAGAMENTO)[number])) {
     return "Forma de pagamento inválida.";
@@ -193,5 +193,57 @@ export async function excluirLancamento(id: string): Promise<Resultado> {
     return { ok: true, demo: false };
   } catch (e) {
     return falha("excluirLancamento", e, "Não foi possível excluir.");
+  }
+}
+
+export type ResultadoCategoria = Resultado & {
+  categoria?: { id: string; nome: string; tipo: string };
+};
+
+export async function criarCategoriaFinanceira(dados: {
+  nome: string;
+  tipo: "receita" | "despesa";
+}): Promise<ResultadoCategoria> {
+  const nome = dados.nome.trim();
+  if (nome.length < 2) return { ok: false, demo: false, erro: "Informe o nome da categoria." };
+  if (nome.length > 80) return { ok: false, demo: false, erro: "Nome muito longo." };
+  if (!TIPOS.includes(dados.tipo)) return { ok: false, demo: false, erro: "Tipo inválido." };
+
+  const ctx = await contextoDeAcao("financeiro", "criar");
+  if (ctx.estado === "demo") {
+    return {
+      ok: true,
+      demo: true,
+      categoria: { id: `demo-${Date.now()}`, nome, tipo: dados.tipo },
+    };
+  }
+  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
+
+  try {
+    const { data, error } = await ctx.db
+      .from("categorias_financeiras")
+      .insert({
+        organizacao_id: ctx.sessao.organizacaoId,
+        nome,
+        tipo: dados.tipo,
+      })
+      .select("id, nome, tipo")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        return { ok: false, demo: false, erro: "Já existe uma categoria com este nome." };
+      }
+      return falha("criarCategoriaFinanceira", error, "Não foi possível criar a categoria.");
+    }
+
+    revalidatePath("/painel/financeiro");
+    return {
+      ok: true,
+      demo: false,
+      categoria: data as { id: string; nome: string; tipo: string },
+    };
+  } catch (e) {
+    return falha("criarCategoriaFinanceira", e, "Não foi possível criar a categoria.");
   }
 }

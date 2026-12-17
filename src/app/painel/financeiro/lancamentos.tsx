@@ -10,6 +10,7 @@ import {
   Plus,
   Rows3,
   Scale,
+  Tag,
   TrendingDown,
   TrendingUp,
   Trash2,
@@ -47,6 +48,7 @@ import {
 import { hoje } from "@/lib/tempo";
 import {
   criarLancamento,
+  criarCategoriaFinanceira,
   atualizarLancamento,
   excluirLancamento,
   marcarPago,
@@ -122,13 +124,19 @@ export type Categoria = { id: string; nome: string; tipo: string };
 export function Lancamentos({
   lancamentos: iniciais,
   clientes,
-  categorias,
+  categorias: categoriasIniciais,
 }: {
   lancamentos: Lancamento[];
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
 }) {
   const [lancamentos, setLancamentos] = useState(iniciais);
+  const [categorias, setCategorias] = useState(categoriasIniciais);
+  const [criandoCategoria, setCriandoCategoria] = useState(false);
+  const [novaCatNome, setNovaCatNome] = useState("");
+  const [novaCatTipo, setNovaCatTipo] = useState<"receita" | "despesa">("despesa");
+  const [salvandoCat, setSalvandoCat] = useState(false);
+  const [mostrarResumoMensal, setMostrarResumoMensal] = useState(false);
   const [doServidor, setDoServidor] = useState(iniciais);
   const [recorte, setRecorte] = useState<Recorte>(RECORTE_PADRAO);
   /* Quantas linhas a tabela mostra. Com 410 lançamentos, desenhar todos
@@ -485,6 +493,39 @@ export function Lancamentos({
     );
   }
 
+  const resumoMensalPlanilha = useMemo(() => {
+    const mapa = new Map<string, { mes: string; previsto: number; recebido: number }>();
+    for (const l of lancamentos) {
+      if (l.tipo !== "receita" || l.status === "cancelado") continue;
+      const m = mesDe(l.competencia) || mesDe(l.vencimento);
+      if (!m) continue;
+      const item = mapa.get(m) ?? { mes: m, previsto: 0, recebido: 0 };
+      item.previsto += l.valor;
+      if (l.status === "pago") item.recebido += l.valor_pago || l.valor;
+      mapa.set(m, item);
+    }
+    return [...mapa.values()].sort((a, b) => b.mes.localeCompare(a.mes));
+  }, [lancamentos]);
+
+  async function salvarNovaCategoria(e: React.FormEvent) {
+    e.preventDefault();
+    if (!novaCatNome.trim()) return;
+    setSalvandoCat(true);
+    try {
+      const r = await criarCategoriaFinanceira({ nome: novaCatNome, tipo: novaCatTipo });
+      if (!r.ok || !r.categoria) {
+        toast.error(r.erro ?? "Não foi possível criar a categoria.");
+        return;
+      }
+      setCategorias((prev) => [...prev, r.categoria!].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+      setNovaCatNome("");
+      setCriandoCategoria(false);
+      toast.success(`Categoria "${r.categoria.nome}" criada!`);
+    } finally {
+      setSalvandoCat(false);
+    }
+  }
+
   async function remover(l: Lancamento) {
     if (!confirm(`Excluir "${l.descricao}"? Isso não pode ser desfeito.`))
       return;
@@ -678,12 +719,107 @@ export function Lancamentos({
               <Download className="size-4" />
               Exportar
             </button>
+            <button
+              type="button"
+              onClick={() => setMostrarResumoMensal((v) => !v)}
+              aria-pressed={mostrarResumoMensal}
+              className="foco-anel inline-flex h-9 items-center gap-1.5 rounded-sm border border-borda-forte bg-nevoa px-3 text-xs font-medium text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
+            >
+              {mostrarResumoMensal ? "Ocultar resumo mensal" : "Resumo mensal (planilha)"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCriandoCategoria(true)}
+              className="foco-anel inline-flex h-9 items-center gap-1.5 rounded-sm border border-borda-forte bg-nevoa px-3 text-xs font-medium text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
+            >
+              <Tag className="size-3.5" />
+              + Categoria
+            </button>
             <Botao tamanho="sm" onClick={() => setCriando(true)}>
               <Plus className="size-4" />
               Novo lançamento
             </Botao>
           </div>
         </div>
+
+        {mostrarResumoMensal && resumoMensalPlanilha.length > 0 && (
+          <div className="cartao overflow-hidden">
+            <div className="flex items-center justify-between border-b border-borda px-5 py-3">
+              <div>
+                <h3 className="font-display text-sm font-bold text-tinta">
+                  Resumo mensal · Previsto × Recebido
+                </h3>
+                <p className="text-xs text-cinza">
+                  Espelho da aba &quot;Resumo mensal&quot; da planilha ({resumoMensalPlanilha.length} meses)
+                </p>
+              </div>
+            </div>
+            <div className="max-h-72 overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 border-b border-borda bg-nevoa text-[11px] text-cinza uppercase">
+                  <tr>
+                    <th className="px-5 py-2.5">Mês / Ano</th>
+                    <th className="px-5 py-2.5 text-right">Total Previsto</th>
+                    <th className="px-5 py-2.5 text-right">Total Recebido</th>
+                    <th className="px-5 py-2.5 text-right">Em aberto</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borda">
+                  {resumoMensalPlanilha.map((m) => {
+                    const aberto = Math.max(0, m.previsto - m.recebido);
+                    const [ano, mes] = m.mes.split("-");
+                    return (
+                      <tr key={m.mes} className="hover:bg-nevoa/50">
+                        <td className="px-5 py-2 font-medium text-tinta">{mes}/{ano}</td>
+                        <td className="px-5 py-2 text-right tabular-nums text-grafite">{brl(m.previsto)}</td>
+                        <td className="px-5 py-2 text-right font-semibold tabular-nums text-sucesso">{brl(m.recebido)}</td>
+                        <td className={`px-5 py-2 text-right tabular-nums ${aberto > 0 ? "font-semibold text-alerta" : "text-cinza-claro"}`}>
+                          {aberto > 0 ? brl(aberto) : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {criandoCategoria && (
+          <Sobreposicao
+            aoFechar={() => setCriandoCategoria(false)}
+            titulo="Nova categoria personalizada"
+            subtitulo="Classifique receitas e despesas exatamente como no seu controle financeiro."
+          >
+            <form onSubmit={salvarNovaCategoria} className="space-y-4">
+              <Campo rotulo="Nome da categoria">
+                <Entrada
+                  required
+                  value={novaCatNome}
+                  onChange={(e) => setNovaCatNome(e.target.value)}
+                  placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
+                />
+              </Campo>
+              <Campo rotulo="Tipo">
+                <Selecao
+                  value={novaCatTipo}
+                  onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
+                >
+                  <option value="despesa">Despesa</option>
+                  <option value="receita">Receita</option>
+                </Selecao>
+              </Campo>
+              <div className="flex justify-end gap-2 pt-2">
+                <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
+                  Cancelar
+                </Botao>
+                <Botao type="submit" disabled={salvandoCat}>
+                  {salvandoCat ? "Salvando…" : "Criar categoria"}
+                </Botao>
+              </div>
+            </form>
+          </Sobreposicao>
+        )}
 
         <BarraFiltros
           recorte={recorte}
@@ -1047,7 +1183,7 @@ function Dialogo({
                 <option value="despesa">Despesa</option>
               </Selecao>
             </Campo>
-            <Campo rotulo="Valor (R$)">
+            <Campo rotulo="Valor previsto (R$)" dica="Valor esperado na competência">
               <Entrada
                 inputMode="decimal"
                 value={String(d.valor)}

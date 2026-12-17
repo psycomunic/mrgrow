@@ -48,8 +48,15 @@ export type NegocioQuadro = {
   ordem_kanban: number;
 };
 
+export type FunilResumo = {
+  id: string;
+  nome: string;
+  padrao: boolean;
+};
+
 export type Funil = {
   funilId: string | null;
+  funis: FunilResumo[];
   etapas: EtapaFunil[];
   negocios: NegocioQuadro[];
   /** Sem Supabase o quadro roda com dados fictícios e não persiste. */
@@ -60,6 +67,7 @@ export type Funil = {
 function funilDemo(): Funil {
   return {
     funilId: null,
+    funis: [{ id: "demo", nome: "Vendas - MR GROW", padrao: true }],
     etapas: DEMO_ETAPAS as EtapaFunil[],
     negocios: DEMO_NEGOCIOS.map((n, i) => ({
       id: n.id,
@@ -105,22 +113,9 @@ function um<T>(v: T | T[] | null): T | null {
 }
 
 /** Sem funil configurado o quadro abre vazio e convida a criar o primeiro. */
-const FUNIL_VAZIO: Funil = { funilId: null, etapas: [], negocios: [], demo: false };
+const FUNIL_VAZIO: Funil = { funilId: null, funis: [], etapas: [], negocios: [], demo: false };
 
-/**
- * Carrega o funil padrão da organização com as etapas e os negócios abertos.
- *
- * Só cai na demonstração quando não existe Supabase configurado. Com banco
- * ligado, ausência de dados é ausência de dados: mostrar o funil fictício
- * fazia o quadro operar sobre etapas inexistentes, e toda ação de arrastar
- * falhava depois no servidor.
- *
- * São quatro consultas, e não uma com joins: o histórico de etapas e as
- * atividades são muitos-para-um e viriam multiplicando as linhas do negócio.
- * Buscar separado e cruzar em memória custa duas idas a mais ao banco e evita
- * transportar o mesmo negócio repetido uma vez por atividade.
- */
-export async function carregarFunil(): Promise<Funil> {
+export async function carregarFunil(funilIdSolicitado?: string | null): Promise<Funil> {
   if (modoDemonstracao()) return funilDemo();
 
   try {
@@ -129,17 +124,20 @@ export async function carregarFunil(): Promise<Funil> {
 
     const db = await criarClienteServidor();
 
-    const { data: funil } = await db
+    const { data: listaFunis } = await db
       .from("funis")
-      .select("id")
+      .select("id, nome, padrao")
       .eq("organizacao_id", sessao.organizacaoId)
       .order("padrao", { ascending: false })
-      .order("ordem", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order("ordem", { ascending: true });
 
-    if (!funil) return FUNIL_VAZIO;
-    const funilId = (funil as { id: string }).id;
+    const funis = ((listaFunis ?? []) as FunilResumo[]);
+    if (!funis.length) return FUNIL_VAZIO;
+
+    const escolhido =
+      (funilIdSolicitado ? funis.find((f) => f.id === funilIdSolicitado) : null) ??
+      funis[0];
+    const funilId = escolhido.id;
 
     const [{ data: etapas }, { data: negocios }] = await Promise.all([
       db
@@ -172,6 +170,7 @@ export async function carregarFunil(): Promise<Funil> {
 
     return {
       funilId,
+      funis,
       etapas: etapas as EtapaFunil[],
       negocios: linhas.map((n) => {
         const contato = um(n.contatos);
