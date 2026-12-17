@@ -786,38 +786,56 @@ export function Lancamentos({
         )}
 
         {criandoCategoria && (
-          <Sobreposicao
-            aoFechar={() => setCriandoCategoria(false)}
-            titulo="Nova categoria personalizada"
-            subtitulo="Classifique receitas e despesas exatamente como no seu controle financeiro."
-          >
-            <form onSubmit={salvarNovaCategoria} className="space-y-4">
-              <Campo rotulo="Nome da categoria">
-                <Entrada
-                  required
-                  value={novaCatNome}
-                  onChange={(e) => setNovaCatNome(e.target.value)}
-                  placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
-                />
-              </Campo>
-              <Campo rotulo="Tipo">
-                <Selecao
-                  value={novaCatTipo}
-                  onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
+          <Sobreposicao onClick={() => setCriandoCategoria(false)}>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="cartao w-full max-w-md space-y-4 p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-bold text-tinta">
+                    Nova categoria personalizada
+                  </h3>
+                  <p className="mt-0.5 text-xs text-cinza">
+                    Classifique receitas e despesas exatamente como no seu controle financeiro.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCriandoCategoria(false)}
+                  className="text-cinza hover:text-tinta"
                 >
-                  <option value="despesa">Despesa</option>
-                  <option value="receita">Receita</option>
-                </Selecao>
-              </Campo>
-              <div className="flex justify-end gap-2 pt-2">
-                <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
-                  Cancelar
-                </Botao>
-                <Botao type="submit" disabled={salvandoCat}>
-                  {salvandoCat ? "Salvando…" : "Criar categoria"}
-                </Botao>
+                  <X className="size-4" />
+                </button>
               </div>
-            </form>
+              <form onSubmit={salvarNovaCategoria} className="space-y-4">
+                <Campo rotulo="Nome da categoria">
+                  <Entrada
+                    required
+                    value={novaCatNome}
+                    onChange={(e) => setNovaCatNome(e.target.value)}
+                    placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
+                  />
+                </Campo>
+                <Campo rotulo="Tipo">
+                  <Selecao
+                    value={novaCatTipo}
+                    onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
+                  >
+                    <option value="despesa">Despesa</option>
+                    <option value="receita">Receita</option>
+                  </Selecao>
+                </Campo>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
+                    Cancelar
+                  </Botao>
+                  <Botao type="submit" disabled={salvandoCat}>
+                    {salvandoCat ? "Salvando…" : "Criar categoria"}
+                  </Botao>
+                </div>
+              </form>
+            </div>
           </Sobreposicao>
         )}
 
