@@ -165,7 +165,12 @@ const DEMO_CONTEUDOS: Conteudo[] = [
 ];
 
 export type MembroEquipe = { id: string; nome: string; papel: string };
-export type ClienteSimples = { id: string; nome: string; status: string };
+export type ClienteSimples = {
+  id: string;
+  nome: string;
+  status: string;
+  logo_url?: string | null;
+};
 
 export async function carregarCentralConteudo(): Promise<{
   conteudos: Conteudo[];
@@ -199,9 +204,8 @@ export async function carregarCentralConteudo(): Promise<{
       .order("criado_em", { ascending: false }),
     db
       .from("clientes")
-      .select("id, nome, status")
+      .select("id, nome, status, logo_url")
       .eq("organizacao_id", sessao.organizacaoId)
-      .neq("status", "encerrado")
       .order("nome", { ascending: true }),
     db
       .from("membros_organizacao")
@@ -214,7 +218,19 @@ export async function carregarCentralConteudo(): Promise<{
       .eq("organizacao_id", sessao.organizacaoId),
   ]);
 
-  const clientes = (resClientes.data ?? []) as ClienteSimples[];
+  const ORDEM_STATUS: Record<string, number> = {
+    ativo: 0,
+    onboarding: 1,
+    pausado: 2,
+    prospecto: 3,
+    encerrado: 4,
+  };
+  const clientes = ((resClientes.data ?? []) as ClienteSimples[]).sort((a, b) => {
+    const oa = ORDEM_STATUS[a.status] ?? 5;
+    const ob = ORDEM_STATUS[b.status] ?? 5;
+    if (oa !== ob) return oa - ob;
+    return a.nome.localeCompare(b.nome, "pt-BR");
+  });
   const equipe: MembroEquipe[] = ((resEquipe.data ?? []) as unknown as {
     usuario_id: string;
     papel: string;

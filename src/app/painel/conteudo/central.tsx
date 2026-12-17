@@ -4,19 +4,26 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Building2,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Film,
   Grid3x3,
+  Image as ImageIcon,
   KanbanSquare,
+  Layers,
   List,
+  Megaphone,
   Plus,
   Search,
+  Smartphone,
   Sparkles,
   Target,
 } from "lucide-react";
+import { Lampada } from "@/components/marca";
 import {
   CANAIS_CONTEUDO,
   ETAPAS_CONTEUDO,
@@ -34,7 +41,107 @@ import type { ClienteSimples, MembroEquipe } from "@/lib/conteudo";
 import { criarConteudo, moverEtapaConteudo, reagendarConteudo, salvarMetaConteudo } from "./acoes";
 import { FichaConteudo } from "./ficha-conteudo";
 
-type Visao = "kanban" | "calendario" | "grid" | "lista";
+type Visao = "clientes" | "kanban" | "calendario" | "grid" | "lista";
+
+const CORES_MONOGRAMA = [
+  "from-blue-500/30 to-indigo-600/30 text-blue-200 border-blue-400/35",
+  "from-emerald-500/30 to-teal-600/30 text-emerald-200 border-emerald-400/35",
+  "from-violet-500/30 to-purple-600/30 text-violet-200 border-violet-400/35",
+  "from-amber-500/30 to-orange-600/30 text-amber-200 border-amber-400/35",
+  "from-rose-500/30 to-pink-600/30 text-rose-200 border-rose-400/35",
+  "from-cyan-500/30 to-sky-600/30 text-cyan-200 border-cyan-400/35",
+];
+
+function corDoNome(nome: string) {
+  let hash = 0;
+  for (let i = 0; i < nome.length; i++) hash = (hash * 31 + nome.charCodeAt(i)) | 0;
+  return CORES_MONOGRAMA[Math.abs(hash) % CORES_MONOGRAMA.length];
+}
+
+function iniciaisNome(nome: string) {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "?";
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+}
+
+function AvatarCliente({
+  nome,
+  logoUrl,
+  agencia = false,
+  tamanho = "sm",
+}: {
+  nome: string;
+  logoUrl?: string | null;
+  agencia?: boolean;
+  tamanho?: "xs" | "sm" | "md";
+}) {
+  const dim =
+    tamanho === "xs"
+      ? "size-5 rounded-md text-[9px]"
+      : tamanho === "md"
+        ? "size-10 rounded-xl text-xs"
+        : "size-6 rounded-lg text-[10px]";
+
+  if (agencia) {
+    return (
+      <span
+        className={`grid shrink-0 place-items-center border border-mrg-400/40 bg-mrg-500/20 text-acento-forte ${dim}`}
+      >
+        <Lampada className={tamanho === "md" ? "h-5 w-auto" : "h-3 w-auto"} />
+      </span>
+    );
+  }
+
+  if (logoUrl) {
+    return (
+      <span className={`shrink-0 overflow-hidden border border-white/15 bg-nevoa ${dim}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logoUrl} alt={nome} className="size-full object-cover" />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`grid shrink-0 place-items-center border bg-gradient-to-br font-display font-bold ${corDoNome(nome)} ${dim}`}
+    >
+      {iniciaisNome(nome)}
+    </span>
+  );
+}
+
+function estiloFormato(formato: string) {
+  switch (formato) {
+    case "reels":
+    case "tiktok":
+    case "youtube":
+      return {
+        cor: "border-violet-400/35 bg-violet-500/15 text-violet-300",
+        icone: <Film className="size-3" />,
+      };
+    case "carrossel":
+      return {
+        cor: "border-amber-400/35 bg-amber-500/15 text-amber-300",
+        icone: <Layers className="size-3" />,
+      };
+    case "stories":
+      return {
+        cor: "border-pink-400/35 bg-pink-500/15 text-pink-300",
+        icone: <Smartphone className="size-3" />,
+      };
+    case "criativo_ads":
+      return {
+        cor: "border-emerald-400/35 bg-emerald-500/15 text-emerald-300",
+        icone: <Megaphone className="size-3" />,
+      };
+    default:
+      return {
+        cor: "border-sky-400/35 bg-sky-500/15 text-sky-300",
+        icone: <ImageIcon className="size-3" />,
+      };
+  }
+}
 
 const MESES_PT = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -65,11 +172,13 @@ export function CentralConteudo({
   const [conteudos, setConteudos] = useState<Conteudo[]>(iniciais);
   const [metas, setMetas] = useState<MetaConteudoCliente[]>(metasIniciais);
 
-  const [visao, setVisao] = useState<Visao>("kanban");
+  const [visao, setVisao] = useState<Visao>("clientes");
   const [clienteFiltro, setClienteFiltro] = useState<string>("todos");
   const [formatoFiltro, setFormatoFiltro] = useState<string>("todos");
   const [canalFiltro, setCanalFiltro] = useState<string>("todos");
   const [busca, setBusca] = useState("");
+  const [expandidosCliente, setExpandidosCliente] = useState<Record<string, boolean>>({});
+  const [expandidosColuna, setExpandidosColuna] = useState<Record<string, boolean>>({});
 
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [arrastandoId, setArrastandoId] = useState<string | null>(null);
@@ -109,18 +218,102 @@ export function CentralConteudo({
     criativos_ads_mes: 4,
   });
 
+  const clientePorId = useMemo(() => {
+    const m = new Map<string, ClienteSimples>();
+    for (const c of clientes) m.set(c.id, c);
+    return m;
+  }, [clientes]);
+
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return conteudos.filter((c) => {
-      if (clienteFiltro !== "todos" && c.cliente_id !== clienteFiltro) return false;
+      if (clienteFiltro === "agencia" && c.cliente_id !== null) return false;
+      if (clienteFiltro !== "todos" && clienteFiltro !== "agencia" && c.cliente_id !== clienteFiltro) {
+        return false;
+      }
       if (formatoFiltro !== "todos" && c.formato !== formatoFiltro) return false;
       if (canalFiltro !== "todos" && !c.canais.includes(canalFiltro)) return false;
-      if (q && !`${c.titulo} ${c.cliente_nome ?? ""} ${c.gancho ?? ""}`.toLowerCase().includes(q)) {
+      if (q && !`${c.titulo} ${c.cliente_nome ?? "mr grow"} ${c.gancho ?? ""}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
   }, [conteudos, clienteFiltro, formatoFiltro, canalFiltro, busca]);
+
+  // Lista de clientes para a faixa visual (ativos primeiro + quem tem conteúdo)
+  const faixaClientes = useMemo(() => {
+    const contagem = new Map<string, number>();
+    let qtdAgencia = 0;
+    for (const c of conteudos) {
+      if (!c.cliente_id) qtdAgencia += 1;
+      else contagem.set(c.cliente_id, (contagem.get(c.cliente_id) ?? 0) + 1);
+    }
+
+    const itens: { id: string; nome: string; logoUrl?: string | null; qtd: number; agencia?: boolean; ativo?: boolean }[] = [];
+    if (qtdAgencia > 0) {
+      itens.push({ id: "agencia", nome: "MR Grow", qtd: qtdAgencia, agencia: true, ativo: true });
+    }
+    for (const cli of clientes) {
+      const qtd = contagem.get(cli.id) ?? 0;
+      if (qtd > 0 || cli.status === "ativo") {
+        itens.push({
+          id: cli.id,
+          nome: cli.nome,
+          logoUrl: cli.logo_url,
+          qtd,
+          ativo: cli.status === "ativo",
+        });
+      }
+    }
+    return itens.sort((a, b) => {
+      if (a.agencia) return -1;
+      if (b.agencia) return 1;
+      if (Boolean(a.ativo) !== Boolean(b.ativo)) return a.ativo ? -1 : 1;
+      if (b.qtd !== a.qtd) return b.qtd - a.qtd;
+      return a.nome.localeCompare(b.nome, "pt-BR");
+    });
+  }, [clientes, conteudos]);
+
+  // Contadores de formato respeitando o cliente selecionado
+  const contagemFormatos = useMemo(() => {
+    const base = conteudos.filter((c) => {
+      if (clienteFiltro === "agencia") return c.cliente_id === null;
+      if (clienteFiltro !== "todos") return c.cliente_id === clienteFiltro;
+      return true;
+    });
+    const mapa: Record<string, number> = { todos: base.length };
+    for (const c of base) {
+      mapa[c.formato] = (mapa[c.formato] ?? 0) + 1;
+    }
+    return mapa;
+  }, [conteudos, clienteFiltro]);
+
+  // Agrupamento limpo por cliente para a visão "Por Cliente"
+  const gruposPorCliente = useMemo(() => {
+    const mapa = new Map<
+      string,
+      { id: string; nome: string; logoUrl?: string | null; agencia?: boolean; itens: Conteudo[] }
+    >();
+    for (const c of filtrados) {
+      const chave = c.cliente_id ?? "agencia";
+      const cli = c.cliente_id ? clientePorId.get(c.cliente_id) : null;
+      if (!mapa.has(chave)) {
+        mapa.set(chave, {
+          id: chave,
+          nome: cli?.nome ?? c.cliente_nome ?? "MR Grow (Agência)",
+          logoUrl: cli?.logo_url ?? null,
+          agencia: !c.cliente_id,
+          itens: [],
+        });
+      }
+      mapa.get(chave)!.itens.push(c);
+    }
+    return [...mapa.values()].sort((a, b) => {
+      if (a.agencia) return -1;
+      if (b.agencia) return 1;
+      return b.itens.length - a.itens.length;
+    });
+  }, [filtrados, clientePorId]);
 
   const aberto = conteudos.find((c) => c.id === abertoId) ?? null;
 
@@ -155,9 +348,21 @@ export function CentralConteudo({
     };
   }, [conteudos, clienteFiltro, anoCal, mesCal]);
 
-  function abrirModalCriar(etapaInicial: EtapaConteudo = "ideias", dataIso?: string) {
+  function abrirModalCriar(
+    etapaInicial: EtapaConteudo = "ideias",
+    dataIso?: string,
+    clienteIdForcado?: string,
+  ) {
     setNovaEtapa(etapaInicial);
-    setNovoClienteId(clienteFiltro !== "todos" ? clienteFiltro : "");
+    const cliDefault =
+      clienteIdForcado !== undefined
+        ? clienteIdForcado === "agencia"
+          ? ""
+          : clienteIdForcado
+        : clienteFiltro !== "todos" && clienteFiltro !== "agencia"
+          ? clienteFiltro
+          : "";
+    setNovoClienteId(cliDefault);
     setNovaDataPub(dataIso ? `${dataIso}T12:00` : "");
     setNovoPrazo("");
     setNovoTitulo("");
@@ -275,91 +480,175 @@ export function CentralConteudo({
 
   return (
     <div className="space-y-5">
-      {/* Barra superior: Troca de visão + Filtros + Novo Conteúdo */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borda bg-superficie p-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-concha p-1">
-          {(
-            [
-              { id: "kanban", rotulo: "Pipeline Trello", icone: <KanbanSquare className="size-3.5" /> },
-              { id: "calendario", rotulo: "Calendário", icone: <CalendarDays className="size-3.5" /> },
-              { id: "grid", rotulo: "Grid Feed", icone: <Grid3x3 className="size-3.5" /> },
-              { id: "lista", rotulo: "Tabela", icone: <List className="size-3.5" /> },
-            ] as { id: Visao; rotulo: string; icone: React.ReactNode }[]
-          ).map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => setVisao(v.id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                visao === v.id
-                  ? "bg-tinta text-concha shadow-xs"
-                  : "text-cinza hover:text-tinta"
-              }`}
-            >
-              {v.icone}
-              {v.rotulo}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={clienteFiltro}
-            onChange={(e) => setClienteFiltro(e.target.value)}
-            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs font-medium text-tinta"
-          >
-            <option value="todos">Todos os clientes</option>
-            {clientes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
+      {/* ── CENTRO DE COMANDO GLASSMORPHISM (VISÕES + CLIENTES COM LOGO + TIPOS) ── */}
+      <div className="cartao-vidro space-y-4 rounded-2xl p-4">
+        {/* Linha 1: Visões + Busca + Novo Conteúdo */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-borda bg-concha/75 p-1">
+            {(
+              [
+                { id: "clientes", rotulo: "Por Cliente", icone: <Building2 className="size-3.5" /> },
+                { id: "kanban", rotulo: "Pipeline", icone: <KanbanSquare className="size-3.5" /> },
+                { id: "calendario", rotulo: "Calendário", icone: <CalendarDays className="size-3.5" /> },
+                { id: "grid", rotulo: "Grid Feed", icone: <Grid3x3 className="size-3.5" /> },
+                { id: "lista", rotulo: "Tabela", icone: <List className="size-3.5" /> },
+              ] as { id: Visao; rotulo: string; icone: React.ReactNode }[]
+            ).map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setVisao(v.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  visao === v.id
+                    ? "bg-gradient-to-r from-mrg-500/25 to-mrg-500/10 text-acento-forte ring-1 ring-inset ring-mrg-400/35 shadow-sm"
+                    : "text-cinza hover:text-tinta"
+                }`}
+              >
+                {v.icone}
+                {v.rotulo}
+              </button>
             ))}
-          </select>
-
-          <select
-            value={formatoFiltro}
-            onChange={(e) => setFormatoFiltro(e.target.value)}
-            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs text-tinta"
-          >
-            <option value="todos">Todos formatos</option>
-            {FORMATOS_CONTEUDO.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.curto}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={canalFiltro}
-            onChange={(e) => setCanalFiltro(e.target.value)}
-            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs text-tinta"
-          >
-            <option value="todos">Todos canais</option>
-            {CANAIS_CONTEUDO.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.curto}
-              </option>
-            ))}
-          </select>
-
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-cinza" />
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar pauta..."
-              className="h-9 w-40 rounded-lg border border-borda bg-concha pl-8 pr-3 text-xs text-tinta"
-            />
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={canalFiltro}
+              onChange={(e) => setCanalFiltro(e.target.value)}
+              className="h-9 rounded-xl border border-borda bg-concha/80 px-3 text-xs font-medium text-tinta"
+            >
+              <option value="todos">Todos os canais</option>
+              {CANAIS_CONTEUDO.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.curto}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-cinza" />
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar pauta ou cliente…"
+                className="h-9 w-48 rounded-xl border border-borda bg-concha/80 pl-8.5 pr-3 text-xs text-tinta placeholder:text-cinza-claro focus:border-mrg-400/50 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => abrirModalCriar("ideias")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-mrg-500 px-4 text-xs font-semibold text-white shadow-[0_8px_22px_-8px_rgba(22,104,245,0.85)] transition-all hover:bg-mrg-600"
+            >
+              <Plus className="size-4" />
+              Novo conteúdo
+            </button>
+          </div>
+        </div>
+
+        {/* Linha 2: Faixa visual de CLIENTES com Logos (1 clique para focar) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[10.5px] font-bold tracking-[0.14em] text-cinza uppercase">
+              Clientes
+            </span>
+            {clienteFiltro !== "todos" && (
+              <button
+                type="button"
+                onClick={() => setClienteFiltro("todos")}
+                className="text-[11px] font-semibold text-acento-forte hover:underline"
+              >
+                Ver todos os clientes
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setClienteFiltro("todos")}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+                clienteFiltro === "todos"
+                  ? "border-mrg-400/50 bg-mrg-500/20 text-acento-forte shadow-[0_0_16px_-6px_rgba(22,104,245,0.75)]"
+                  : "border-borda bg-concha/65 text-grafite hover:border-borda-forte hover:text-tinta"
+              }`}
+            >
+              <span>Todos</span>
+              <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+                {conteudos.length}
+              </span>
+            </button>
+
+            {faixaClientes.map((cli) => {
+              const ativo = clienteFiltro === cli.id;
+              return (
+                <button
+                  key={cli.id}
+                  type="button"
+                  onClick={() => setClienteFiltro(ativo ? "todos" : cli.id)}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    ativo
+                      ? "border-mrg-400/55 bg-mrg-500/20 text-acento-forte shadow-[0_0_16px_-6px_rgba(22,104,245,0.75)]"
+                      : "border-borda bg-concha/65 text-grafite hover:border-borda-forte hover:bg-nevoa hover:text-tinta"
+                  }`}
+                >
+                  <AvatarCliente
+                    nome={cli.nome}
+                    logoUrl={cli.logoUrl}
+                    agencia={cli.agencia}
+                    tamanho="xs"
+                  />
+                  <span className="max-w-36 truncate">{cli.nome}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      ativo ? "bg-mrg-500/30 text-white" : "bg-nevoa text-cinza"
+                    }`}
+                  >
+                    {cli.qtd}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Linha 3: Chips coloridos por TIPO / FORMATO de conteúdo */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-borda/60 pt-3">
+          <span className="mr-1 text-[10.5px] font-bold tracking-[0.14em] text-cinza uppercase">
+            Tipo:
+          </span>
           <button
             type="button"
-            onClick={() => abrirModalCriar("ideias")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-tinta px-3.5 text-xs font-semibold text-concha hover:opacity-90"
+            onClick={() => setFormatoFiltro("todos")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-all ${
+              formatoFiltro === "todos"
+                ? "border-mrg-400/50 bg-mrg-500/20 text-acento-forte"
+                : "border-borda bg-concha/60 text-grafite hover:text-tinta"
+            }`}
           >
-            <Plus className="size-4" />
-            Novo conteúdo
+            Todos
+            <span className="tabular-nums opacity-75">({contagemFormatos.todos ?? 0})</span>
           </button>
+
+          {FORMATOS_CONTEUDO.map((f) => {
+            const qtd = contagemFormatos[f.id] ?? 0;
+            const est = estiloFormato(f.id);
+            const ativo = formatoFiltro === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFormatoFiltro(ativo ? "todos" : f.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-all ${
+                  ativo
+                    ? `${est.cor} ring-1 ring-inset ring-current shadow-sm`
+                    : "border-borda bg-concha/60 text-grafite hover:border-borda-forte hover:text-tinta"
+                }`}
+              >
+                {est.icone}
+                <span>{f.curto}</span>
+                <span className="tabular-nums opacity-75">({qtd})</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -402,19 +691,180 @@ export function CentralConteudo({
         </div>
       )}
 
+      {/* ── VISÃO 0: SEPARADO POR CLIENTE (ORGANIZAÇÃO CLARA COM LOGOS) ── */}
+      {visao === "clientes" && (
+        <div className="space-y-5">
+          {gruposPorCliente.length === 0 ? (
+            <div className="cartao-vidro rounded-2xl p-12 text-center text-sm text-cinza">
+              Nenhum conteúdo encontrado com esses filtros.
+            </div>
+          ) : (
+            gruposPorCliente.map((grupo) => {
+              const expandido = Boolean(expandidosCliente[grupo.id]);
+              const visiveisGrupo = expandido ? grupo.itens : grupo.itens.slice(0, 8);
+              const resumoFmt: Record<string, number> = {};
+              for (const item of grupo.itens) {
+                resumoFmt[item.formato] = (resumoFmt[item.formato] ?? 0) + 1;
+              }
+
+              return (
+                <section
+                  key={grupo.id}
+                  className="cartao-vidro overflow-hidden rounded-2xl p-5"
+                >
+                  {/* Cabeçalho do cliente com Logo + Resumo de tipos + Atalhos */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda/70 pb-4">
+                    <div className="flex items-center gap-3.5">
+                      <AvatarCliente
+                        nome={grupo.nome}
+                        logoUrl={grupo.logoUrl}
+                        agencia={grupo.agencia}
+                        tamanho="md"
+                      />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-display text-base font-extrabold text-tinta">
+                            {grupo.nome}
+                          </h2>
+                          <span className="rounded-full border border-mrg-400/30 bg-mrg-500/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-acento-forte">
+                            {grupo.itens.length}{" "}
+                            {grupo.itens.length === 1 ? "conteúdo" : "conteúdos"}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {Object.entries(resumoFmt).map(([fmt, qtd]) => {
+                            const est = estiloFormato(fmt);
+                            const rotulo =
+                              FORMATOS_CONTEUDO.find((f) => f.id === fmt)?.curto ?? fmt;
+                            return (
+                              <span
+                                key={fmt}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${est.cor}`}
+                              >
+                                {est.icone}
+                                {qtd} {rotulo}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClienteFiltro(grupo.id);
+                          setVisao("kanban");
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-borda-forte bg-concha/80 px-3 text-xs font-semibold text-grafite transition-colors hover:border-mrg-400/40 hover:text-tinta"
+                      >
+                        <KanbanSquare className="size-3.5" />
+                        Ver Pipeline
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => abrirModalCriar("ideias", undefined, grupo.id)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-mrg-400/35 bg-mrg-500/15 px-3 text-xs font-semibold text-acento-forte transition-colors hover:bg-mrg-500/25"
+                      >
+                        <Plus className="size-3.5" />
+                        Novo card
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Grade limpa de conteúdos do cliente */}
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {visiveisGrupo.map((card) => {
+                      const etapaInfo = ETAPAS_CONTEUDO.find((e) => e.id === card.etapa);
+                      const est = estiloFormato(card.formato);
+                      const formatoCurto =
+                        FORMATOS_CONTEUDO.find((f) => f.id === card.formato)?.curto ?? card.formato;
+                      const feitos = card.checklist.filter((x) => x.feito).length;
+                      const dataStr = dataCurtaBR(card.data_publicacao);
+
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => setAbertoId(card.id)}
+                          className="group flex flex-col justify-between rounded-xl border border-borda/80 bg-concha/70 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-mrg-400/50 hover:bg-nevoa/70"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${est.cor}`}
+                              >
+                                {est.icone}
+                                {formatoCurto}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-borda bg-carta px-2 py-0.5 text-[10px] font-semibold text-grafite">
+                                <span
+                                  className="size-1.5 rounded-full"
+                                  style={{ backgroundColor: etapaInfo?.cor ?? "#5798ff" }}
+                                />
+                                {etapaInfo?.rotulo ?? card.etapa}
+                              </span>
+                            </div>
+
+                            <p className="mt-2.5 line-clamp-2 text-xs font-bold leading-snug text-tinta group-hover:text-acento-forte">
+                              {card.titulo}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-borda/50 pt-2 text-[11px] text-cinza">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="size-3" />
+                              {dataStr ?? "Sem data"}
+                            </span>
+                            {card.checklist.length > 0 && (
+                              <span className="inline-flex items-center gap-1">
+                                <CheckCircle2 className="size-3" />
+                                {feitos}/{card.checklist.length}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {grupo.itens.length > 8 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandidosCliente((prev) => ({ ...prev, [grupo.id]: !expandido }))
+                      }
+                      className="mt-3 w-full rounded-xl border border-borda/80 bg-concha/50 py-2 text-xs font-semibold text-acento-forte transition-colors hover:border-mrg-400/40 hover:bg-mrg-500/10"
+                    >
+                      {expandido
+                        ? "Mostrar menos"
+                        : `Mostrar todos os ${grupo.itens.length} conteúdos de ${grupo.nome}`}
+                    </button>
+                  )}
+                </section>
+              );
+            })
+          )}
+        </div>
+      )}
+
       {/* ── VISÃO 1: PIPELINE KANBAN ESTILO TRELLO ──────────────────── */}
       {visao === "kanban" && (
         <div className="flex gap-3.5 overflow-x-auto pb-4">
           {ETAPAS_CONTEUDO.map((etapa) => {
             const itens = filtrados.filter((c) => c.etapa === etapa.id);
+            const colExpandida = Boolean(expandidosColuna[etapa.id]);
+            const visiveisCol = colExpandida ? itens : itens.slice(0, 12);
+
             return (
               <div
                 key={etapa.id}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => aoSoltarNaEtapa(etapa.id)}
-                className="flex w-[278px] shrink-0 flex-col rounded-xl border border-borda bg-superficie/80"
+                className="cartao-vidro flex w-[288px] shrink-0 flex-col rounded-2xl"
               >
-                <div className="flex items-center justify-between border-b border-borda px-3.5 py-2.5">
+                <div className="flex items-center justify-between border-b border-borda/70 px-3.5 py-3">
                   <div className="flex items-center gap-2">
                     <span
                       className="size-2.5 rounded-full"
@@ -422,17 +872,19 @@ export function CentralConteudo({
                     />
                     <h3 className="text-xs font-bold text-tinta">{etapa.rotulo}</h3>
                   </div>
-                  <span className="rounded-full bg-concha px-2 py-0.5 text-[11px] font-semibold text-cinza">
+                  <span className="rounded-full bg-concha px-2 py-0.5 text-[11px] font-bold tabular-nums text-grafite">
                     {itens.length}
                   </span>
                 </div>
 
                 <div className="flex flex-1 flex-col gap-2.5 p-2.5">
-                  {itens.map((card) => {
+                  {visiveisCol.map((card) => {
                     const feitos = card.checklist.filter((x) => x.feito).length;
                     const dataStr = dataCurtaBR(card.data_publicacao);
                     const formatoCurto =
                       FORMATOS_CONTEUDO.find((f) => f.id === card.formato)?.curto ?? card.formato;
+                    const est = estiloFormato(card.formato);
+                    const cliInfo = card.cliente_id ? clientePorId.get(card.cliente_id) : null;
 
                     return (
                       <div
@@ -440,10 +892,10 @@ export function CentralConteudo({
                         draggable
                         onDragStart={() => setArrastandoId(card.id)}
                         onClick={() => setAbertoId(card.id)}
-                        className="cursor-pointer rounded-lg border border-borda bg-concha p-3 shadow-xs transition-all hover:-translate-y-0.5 hover:border-mrg-500/40"
+                        className="cursor-pointer rounded-xl border border-borda/80 bg-concha/85 p-3 shadow-xs transition-all hover:-translate-y-0.5 hover:border-mrg-400/50"
                       >
                         {card.capa_url && (
-                          <div className="mb-2.5 h-28 w-full overflow-hidden rounded-md bg-nevoa">
+                          <div className="mb-2.5 h-28 w-full overflow-hidden rounded-lg bg-nevoa">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={card.capa_url}
@@ -453,13 +905,22 @@ export function CentralConteudo({
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {card.cliente_nome && (
-                            <span className="rounded bg-mrg-500/15 px-1.5 py-0.5 text-[10px] font-bold text-acento-forte">
-                              {card.cliente_nome}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <AvatarCliente
+                              nome={cliInfo?.nome ?? card.cliente_nome ?? "MR Grow"}
+                              logoUrl={cliInfo?.logo_url}
+                              agencia={!card.cliente_id}
+                              tamanho="xs"
+                            />
+                            <span className="truncate text-[11px] font-semibold text-grafite">
+                              {cliInfo?.nome ?? card.cliente_nome ?? "MR Grow"}
                             </span>
-                          )}
-                          <span className="rounded bg-nevoa px-1.5 py-0.5 text-[10px] font-semibold text-cinza">
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-semibold ${est.cor}`}
+                          >
+                            {est.icone}
                             {formatoCurto}
                           </span>
                         </div>
@@ -484,10 +945,22 @@ export function CentralConteudo({
                     );
                   })}
 
+                  {itens.length > 12 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandidosColuna((prev) => ({ ...prev, [etapa.id]: !colExpandida }))
+                      }
+                      className="rounded-xl border border-borda/70 bg-concha/60 py-1.5 text-[11px] font-semibold text-acento-forte hover:bg-mrg-500/10"
+                    >
+                      {colExpandida ? "Recolher lista" : `Ver todos os ${itens.length} cards`}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => abrirModalCriar(etapa.id)}
-                    className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-borda py-2 text-[11px] font-medium text-cinza hover:border-tinta hover:text-tinta"
+                    className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-borda py-2 text-[11px] font-medium text-cinza hover:border-mrg-400/50 hover:text-tinta"
                   >
                     <Plus className="size-3.5" />
                     Adicionar card
