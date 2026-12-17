@@ -513,3 +513,59 @@ export async function reenviarAcessoPorEmail(membroId: string): Promise<Resultad
     return falha("reenviarAcessoPorEmail", e, "Não foi possível enviar o e-mail de acesso.");
   }
 }
+
+/**
+ * Remove permanentemente o membro da organização e, se ele não pertencer a
+ * nenhuma outra organização, exclui também a conta do Supabase Auth (liberando o e-mail).
+ */
+export async function excluirMembro(membroId: string): Promise<Resultado> {
+  const ctx = await contextoDeAcao("equipe", "editar");
+  if (ctx.estado === "demo") return { ok: true, demo: true };
+  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
+  const { sessao, db } = ctx;
+
+  try {
+    const membro = await buscarMembro(db, membroId, sessao.organizacaoId);
+    if (!membro) return { ok: false, demo: false, erro: "Membro não encontrado." };
+    if (membro.usuario_id === sessao.usuarioId) {
+      return { ok: false, demo: false, erro: "Você não pode excluir o próprio usuário." };
+    }
+    if (membro.papel === "proprietario") {
+      return {
+        ok: false,
+        demo: false,
+        erro: "Não é possível excluir um proprietário. Altere o papel antes.",
+      };
+    }
+
+    const admin = criarClienteAdmin();
+    const { error: errDel } = await admin
+      .from("membros_organizacao")
+      .delete()
+      .eq("id", membroId)
+      .eq("organizacao_id", sessao.organizacaoId);
+
+    if (errDel) {
+      return falha("excluirMembro/vinculo", errDel, "Não foi possível remover o membro.");
+    }
+
+    // Se o usuário não pertence a nenhuma outra organização, remove também do Auth
+    const { count } = await admin
+      .from("membros_organizacao")
+      .select("id", { count: "exact", head: true })
+      .eq("usuario_id", membro.usuario_id);
+
+    if (!count || count === 0) {
+      await admin.from("perfis").delete().eq("id", membro.usuario_id);
+      const { error: errAuth } = await admin.auth.admin.deleteUser(membro.usuario_id);
+      if (errAuth) {
+        registrarFalha("excluirMembro/auth", errAuth);
+      }
+    }
+
+    revalidatePath("/painel/equipe");
+    return { ok: true, demo: false };
+  } catch (e) {
+    return falha("excluirMembro", e, "Não foi possível excluir o usuário.");
+  }
+}

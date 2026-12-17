@@ -7,6 +7,7 @@ import {
   convidarMembro,
   criarUsuario,
   desativarMembro,
+  excluirMembro,
   reativarMembro,
   revogarConvite,
 } from "./acoes";
@@ -24,6 +25,7 @@ type Estado = {
   ocupado: boolean;
   mudarPapel: (m: Membro, papel: Papel) => void;
   alternarAcesso: (m: Membro) => void;
+  excluir: (m: Membro) => void;
   convidar: (email: string, papel: Papel) => Promise<string | null>;
   criar: (email: string, senha: string, nome: string, papel: Papel) => Promise<boolean>;
   revogar: (c: Convite) => void;
@@ -112,6 +114,35 @@ export function EquipeProvider({
     [membros],
   );
 
+  const excluir = useCallback(
+    (m: Membro) => {
+      if (
+        !confirm(
+          `Excluir permanentemente o usuário ${m.nome} (${m.email ?? "sem e-mail"})? Essa ação não pode ser desfeita.`,
+        )
+      ) {
+        return;
+      }
+      const anterior = membros;
+      setMembros((l) => l.filter((x) => x.id !== m.id));
+
+      iniciar(async () => {
+        const r = await excluirMembro(m.id);
+        if (!r.ok) {
+          setMembros(anterior);
+          toast.error(r.erro ?? "Não foi possível excluir o usuário.");
+          return;
+        }
+        toast.success(
+          r.demo
+            ? "Usuário excluído (não salvo: modo demonstração)."
+            : `Usuário ${m.nome} excluído permanentemente.`,
+        );
+      });
+    },
+    [membros],
+  );
+
   /** Cria o acesso já com senha. Devolve true quando deu certo. */
   const criar = useCallback(
     async (email: string, senha: string, nome: string, papel: Papel) => {
@@ -192,11 +223,12 @@ export function EquipeProvider({
       ocupado,
       mudarPapel,
       alternarAcesso,
+      excluir,
       convidar,
       criar,
       revogar,
     }),
-    [membros, convites, usuarioId, meuPapel, demo, ocupado, mudarPapel, alternarAcesso, convidar, criar, revogar],
+    [membros, convites, usuarioId, meuPapel, demo, ocupado, mudarPapel, alternarAcesso, excluir, convidar, criar, revogar],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

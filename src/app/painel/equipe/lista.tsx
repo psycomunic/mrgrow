@@ -29,7 +29,8 @@ async function copiarLink(caminho: string) {
 }
 
 export function Membros() {
-  const { membros, usuarioId, meuPapel, ocupado, mudarPapel, alternarAcesso } = useEquipe();
+  const { membros, usuarioId, meuPapel, ocupado, mudarPapel, alternarAcesso, excluir } =
+    useEquipe();
 
   if (membros.length === 0) {
     return (
@@ -129,10 +130,23 @@ export function Membros() {
                         tamanho="sm"
                         onClick={() => alternarAcesso(m)}
                         disabled={ocupado}
-                        className={m.ativo ? "hover:text-perigo" : "hover:text-sucesso"}
+                        className={m.ativo ? "hover:text-alerta" : "hover:text-sucesso"}
                       >
                         {m.ativo ? "Desativar" : "Reativar"}
                       </Botao>
+                      {m.papel !== "proprietario" && (
+                        <Botao
+                          variante="fantasma"
+                          tamanho="sm"
+                          onClick={() => excluir(m)}
+                          disabled={ocupado}
+                          title={`Excluir ${m.nome} permanentemente`}
+                          className="text-cinza hover:bg-perigo/15 hover:text-perigo"
+                        >
+                          <Trash2 className="size-3.5" />
+                          Excluir
+                        </Botao>
+                      )}
                     </div>
                   )}
                 </Celula>
