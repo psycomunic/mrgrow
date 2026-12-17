@@ -19,6 +19,7 @@ import type { Categoria } from "./lancamentos";
  */
 export type Recorte = {
   periodo: string;
+  mesEspecifico: string; // "AAAA-MM" quando periodo === "mes_especifico"
   de: string;
   ate: string;
   tipo: string;
@@ -26,12 +27,15 @@ export type Recorte = {
   clienteId: string;
   categoriaId: string;
   forma: string;
+  valorMin: string;
+  valorMax: string;
   busca: string;
   ordem: string;
 };
 
 export const RECORTE_PADRAO: Recorte = {
   periodo: "mes",
+  mesEspecifico: "",
   de: "",
   ate: "",
   tipo: "todos",
@@ -39,6 +43,8 @@ export const RECORTE_PADRAO: Recorte = {
   clienteId: "todos",
   categoriaId: "todos",
   forma: "todos",
+  valorMin: "",
+  valorMax: "",
   busca: "",
   ordem: "vencimento-desc",
 };
@@ -48,9 +54,11 @@ export const PERIODOS = [
   { v: "passado", r: "Mês passado" },
   { v: "trimestre", r: "3 meses" },
   { v: "semestre", r: "6 meses" },
-  { v: "ano", r: "Este ano" },
-  { v: "tudo", r: "Tudo" },
-  { v: "livre", r: "Escolher datas" },
+  { v: "ano", r: "2026" },
+  { v: "ano_2025", r: "2025" },
+  { v: "ano_2024", r: "2024" },
+  { v: "tudo", r: "Todo histórico" },
+  { v: "livre", r: "Datas" },
 ];
 
 export const ORDENS = [
@@ -103,8 +111,14 @@ export function janelaDo(recorte: Recorte, hoje: string): { de: string; ate: str
       const m = mesRecuado(hoje, 1);
       return limitesDoMes(m);
     }
+    case "mes_especifico":
+      return recorte.mesEspecifico ? limitesDoMes(recorte.mesEspecifico) : limitesDoMes(mesAtual);
     case "ano":
       return { de: `${hoje.slice(0, 4)}-01-01`, ate: `${hoje.slice(0, 4)}-12-31` };
+    case "ano_2025":
+      return { de: "2025-01-01", ate: "2025-12-31" };
+    case "ano_2024":
+      return { de: "2024-01-01", ate: "2024-12-31" };
     case "trimestre":
       return { de: limitesDoMes(mesRecuado(hoje, 2)).de, ate: limitesDoMes(mesAtual).ate };
     case "semestre":
@@ -122,6 +136,8 @@ export function quantosAtivos(r: Recorte) {
     Number(r.clienteId !== "todos") +
     Number(r.categoriaId !== "todos") +
     Number(r.forma !== "todos") +
+    Number(r.valorMin.trim() !== "") +
+    Number(r.valorMax.trim() !== "") +
     Number(r.busca.trim() !== "") +
     Number(r.periodo !== RECORTE_PADRAO.periodo)
   );
@@ -298,6 +314,30 @@ export function BarraFiltros({
             </option>
           ))}
         </Selecao>
+
+        <div className="flex items-center gap-1.5">
+          <input
+            type="number"
+            min={0}
+            step="100"
+            value={recorte.valorMin}
+            onChange={(e) => mudar("valorMin", e.target.value)}
+            placeholder="Mín R$"
+            aria-label="Valor mínimo"
+            className="foco-anel h-9 w-24 rounded-sm border border-borda bg-concha px-2.5 text-xs text-tinta placeholder:text-cinza-claro"
+          />
+          <span className="text-xs text-cinza-claro">–</span>
+          <input
+            type="number"
+            min={0}
+            step="100"
+            value={recorte.valorMax}
+            onChange={(e) => mudar("valorMax", e.target.value)}
+            placeholder="Máx R$"
+            aria-label="Valor máximo"
+            className="foco-anel h-9 w-24 rounded-sm border border-borda bg-concha px-2.5 text-xs text-tinta placeholder:text-cinza-claro"
+          />
+        </div>
 
         <Selecao
           value={recorte.ordem}

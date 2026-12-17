@@ -1,15 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  Building2,
+  CalendarDays,
   Check,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Download,
   LayoutList,
   Pencil,
   Plus,
   Rows3,
   Scale,
+  Table2,
   Tag,
   TrendingDown,
   TrendingUp,
@@ -136,7 +143,7 @@ export function Lancamentos({
   const [novaCatNome, setNovaCatNome] = useState("");
   const [novaCatTipo, setNovaCatTipo] = useState<"receita" | "despesa">("despesa");
   const [salvandoCat, setSalvandoCat] = useState(false);
-  const [mostrarResumoMensal, setMostrarResumoMensal] = useState(false);
+  const [abaFinanceiro, setAbaFinanceiro] = useState<"geral" | "mensal" | "clientes">("geral");
   const [doServidor, setDoServidor] = useState(iniciais);
   const [recorte, setRecorte] = useState<Recorte>(RECORTE_PADRAO);
   /* Quantas linhas a tabela mostra. Com 410 lançamentos, desenhar todos
@@ -217,6 +224,14 @@ export function Lancamentos({
         return false;
       if (recorte.forma !== "todos" && l.forma_pagamento !== recorte.forma)
         return false;
+      if (recorte.valorMin.trim() !== "") {
+        const min = Number(recorte.valorMin.replace(",", "."));
+        if (Number.isFinite(min) && l.valor < min) return false;
+      }
+      if (recorte.valorMax.trim() !== "") {
+        const max = Number(recorte.valorMax.replace(",", "."));
+        if (Number.isFinite(max) && l.valor > max) return false;
+      }
       if (termo) {
         const alvo = slugificar(
           `${l.descricao} ${l.cliente ?? ""} ${l.categoria ?? ""}`,
@@ -262,9 +277,62 @@ export function Lancamentos({
 
   const naTela = visiveis.slice(0, mostrando);
 
-  const rotuloPeriodo = (
-    PERIODOS.find((x) => x.v === recorte.periodo)?.r ?? ""
-  ).toLowerCase();
+  const MESES_EXTENSO = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+  ];
+
+  const dataHoje = hoje();
+  const mesAtualChave = dataHoje.slice(0, 7);
+  const mesSelecionadoChave =
+    recorte.periodo === "mes_especifico" && recorte.mesEspecifico
+      ? recorte.mesEspecifico
+      : recorte.periodo === "mes"
+        ? mesAtualChave
+        : null;
+
+  const tituloPeriodoTopo = (() => {
+    if (mesSelecionadoChave) {
+      const [a, m] = mesSelecionadoChave.split("-");
+      return `${MESES_EXTENSO[Number(m) - 1] ?? m} de ${a}`;
+    }
+    if (recorte.periodo === "passado") {
+      const [a, m] = mesAtualChave.split("-").map(Number);
+      const dt = new Date(a, m - 2, 1);
+      return `${MESES_EXTENSO[dt.getMonth()]} de ${dt.getFullYear()}`;
+    }
+    return PERIODOS.find((x) => x.v === recorte.periodo)?.r ?? "Período selecionado";
+  })();
+
+  function navegarMes(delta: -1 | 1) {
+    const base = mesSelecionadoChave ?? mesAtualChave;
+    const [a, m] = base.split("-").map(Number);
+    const dt = new Date(a, m - 1 + delta, 1);
+    const chave = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    setRecorte((r) => ({
+      ...r,
+      periodo: chave === mesAtualChave ? "mes" : "mes_especifico",
+      mesEspecifico: chave === mesAtualChave ? "" : chave,
+      de: "",
+      ate: "",
+    }));
+  }
+
+  function irParaMes(chave: string) {
+    setRecorte((r) => ({
+      ...r,
+      periodo: chave === mesAtualChave ? "mes" : "mes_especifico",
+      mesEspecifico: chave === mesAtualChave ? "" : chave,
+      de: "",
+      ate: "",
+    }));
+    setAbaFinanceiro("geral");
+  }
+
+  const rotuloPeriodo =
+    recorte.periodo === "mes_especifico" && recorte.mesEspecifico
+      ? `${recorte.mesEspecifico.slice(5, 7)}/${recorte.mesEspecifico.slice(0, 4)}`
+      : (PERIODOS.find((x) => x.v === recorte.periodo)?.r ?? "").toLowerCase();
 
   /* Fluxo dos ultimos 6 meses somado dos proprios lancamentos. Antes era
      uma constante inventada dentro do arquivo da pagina. */
@@ -499,6 +567,43 @@ export function Lancamentos({
       .reverse();
   }, [lancamentos]);
 
+  const totalHistoricoPlanilha = useMemo(
+    () =>
+      resumoMensalPlanilha.reduce(
+        (acc, m) => ({
+          previsto: acc.previsto + m.previsto,
+          recebido: acc.recebido + m.recebido,
+        }),
+        { previsto: 0, recebido: 0 },
+      ),
+    [resumoMensalPlanilha],
+  );
+
+  const porClientePeriodo = useMemo(() => {
+    const mapa = new Map<
+      string,
+      { id: string | null; nome: string; previsto: number; recebido: number; qtd: number }
+    >();
+    let totalRec = 0;
+    for (const l of visiveis) {
+      if (l.tipo !== "receita" || l.status === "cancelado") continue;
+      const chave = l.cliente_id ?? `avulso:${l.cliente ?? "Sem cliente"}`;
+      const nome = l.cliente ?? "Avulso / Mentoria";
+      const item = mapa.get(chave) ?? { id: l.cliente_id, nome, previsto: 0, recebido: 0, qtd: 0 };
+      item.previsto += l.valor;
+      if (l.status === "pago") item.recebido += l.valor_pago && l.valor_pago > 0 ? l.valor_pago : l.valor;
+      item.qtd += 1;
+      totalRec += l.valor;
+      mapa.set(chave, item);
+    }
+    return {
+      total: totalRec,
+      itens: [...mapa.values()].sort((a, b) => b.previsto - a.previsto),
+    };
+  }, [visiveis]);
+
+  const pctRecebido = kpis.previsto > 0 ? Math.min(100, Math.round((kpis.recebido / kpis.previsto) * 100)) : 0;
+
   async function salvarNovaCategoria(e: React.FormEvent) {
     e.preventDefault();
     if (!novaCatNome.trim()) return;
@@ -533,6 +638,133 @@ export function Lancamentos({
 
   return (
     <>
+      {/* ── CABEÇALHO EXECUTIVO INTERATIVO (MÊS/ANO + NAVEGAÇÃO + ABAS) ── */}
+      <section className="cartao space-y-4 rounded-xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mrg-500/15 text-acento-forte">
+              <CalendarDays className="size-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold tracking-wider text-cinza uppercase">
+                  Período em exibição
+                </span>
+                <span className="rounded-full bg-nevoa px-2 py-0.5 text-[10px] font-semibold text-cinza">
+                  Hoje: {dataHoje.split("-").reverse().join("/")}
+                </span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-tinta">
+                  {tituloPeriodoTopo}
+                </h2>
+                <div className="inline-flex items-center gap-1 rounded-lg border border-borda bg-concha p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => navegarMes(-1)}
+                    title="Mês anterior"
+                    className="rounded-md p-1 text-cinza hover:bg-nevoa hover:text-tinta"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <select
+                    aria-label="Ir para mês específico"
+                    value={mesSelecionadoChave ?? ""}
+                    onChange={(e) => {
+                      if (e.target.value) irParaMes(e.target.value);
+                    }}
+                    className="bg-transparent px-1.5 text-xs font-semibold text-tinta outline-none"
+                  >
+                    <option value="">Ir para mês…</option>
+                    {resumoMensalPlanilha.map((m) => {
+                      const [a, mes] = m.mes.split("-");
+                      return (
+                        <option key={m.mes} value={m.mes}>
+                          {MESES_EXTENSO[Number(mes) - 1]?.slice(0, 3)}/{a}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => navegarMes(1)}
+                    title="Próximo mês"
+                    className="rounded-md p-1 text-cinza hover:bg-nevoa hover:text-tinta"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/painel/recebimentos"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-borda-forte bg-nevoa px-3 text-xs font-semibold text-tinta transition-colors hover:bg-nevoa-2"
+            >
+              <CheckSquare className="size-3.5 text-sucesso" />
+              Recebimentos (✔)
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCriandoCategoria(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-borda-forte bg-nevoa px-3 text-xs font-semibold text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
+            >
+              <Tag className="size-3.5" />
+              + Categoria
+            </button>
+            <Botao tamanho="sm" onClick={() => setCriando(true)}>
+              <Plus className="size-4" />
+              Novo lançamento
+            </Botao>
+          </div>
+        </div>
+
+        {/* Barra de progresso de recebimento do período + Abas principais */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-borda pt-3.5">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-nevoa p-1">
+            {(
+              [
+                { id: "geral", rotulo: "Visão Geral & Lançamentos", icone: <LayoutList className="size-3.5" /> },
+                { id: "mensal", rotulo: `Resumo Mensal (${resumoMensalPlanilha.length} meses)`, icone: <Table2 className="size-3.5" /> },
+                { id: "clientes", rotulo: "Por Cliente", icone: <Building2 className="size-3.5" /> },
+              ] as const
+            ).map((aba) => (
+              <button
+                key={aba.id}
+                type="button"
+                onClick={() => setAbaFinanceiro(aba.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                  abaFinanceiro === aba.id
+                    ? "bg-carta text-tinta shadow-card"
+                    : "text-cinza hover:text-tinta",
+                )}
+              >
+                {aba.icone}
+                {aba.rotulo}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex min-w-56 flex-1 items-center gap-3 sm:max-w-sm">
+            <div className="flex-1">
+              <div className="flex justify-between text-[11px] font-semibold">
+                <span className="text-cinza">Progresso de recebimento</span>
+                <span className="text-sucesso">{pctRecebido}%</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-nevoa-2">
+                <div
+                  className="h-full rounded-full bg-sucesso transition-all duration-300"
+                  style={{ width: `${pctRecebido}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* O cartão mostra o recebido, com o previsto embaixo. Antes só o
             previsto aparecia, e "receitas" de um mês com inadimplência
@@ -577,6 +809,181 @@ export function Lancamentos({
         />
       </section>
 
+      {/* ── ABA 2: RESUMO MENSAL COMPLETO (ESPELHO DA PLANILHA — 33 MESES) ── */}
+      {abaFinanceiro === "mensal" && (
+        <section className="cartao overflow-hidden rounded-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-5 py-4">
+            <div>
+              <h3 className="font-display text-base font-bold text-tinta">
+                Resumo Mensal · Histórico Completo ({resumoMensalPlanilha.length} meses)
+              </h3>
+              <p className="text-xs text-cinza">
+                Clique em qualquer mês para abrir os lançamentos detalhados daquela competência.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <span className="rounded-lg bg-nevoa px-3 py-1.5 text-cinza">
+                Total previsto:{" "}
+                <strong className="text-tinta">{brl(totalHistoricoPlanilha.previsto)}</strong>
+              </span>
+              <span className="rounded-lg bg-sucesso/15 px-3 py-1.5 text-sucesso">
+                Total recebido:{" "}
+                <strong>{brl(totalHistoricoPlanilha.recebido)}</strong>
+              </span>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-borda bg-nevoa text-[11px] text-cinza uppercase">
+                <tr>
+                  <th className="px-5 py-3">Mês / Ano</th>
+                  <th className="px-5 py-3 text-right">Total Previsto</th>
+                  <th className="px-5 py-3 text-right">Total Recebido</th>
+                  <th className="px-5 py-3 text-right">Em aberto</th>
+                  <th className="px-5 py-3 w-44">Adimplência</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-borda">
+                {resumoMensalPlanilha.map((m) => {
+                  const aberto = Math.max(0, m.previsto - m.recebido);
+                  const pct = m.previsto > 0 ? Math.min(100, Math.round((m.recebido / m.previsto) * 100)) : 0;
+                  const [ano, mes] = m.mes.split("-");
+                  return (
+                    <tr
+                      key={m.mes}
+                      onClick={() => irParaMes(m.mes)}
+                      className="cursor-pointer transition-colors hover:bg-nevoa/60"
+                    >
+                      <td className="px-5 py-3 font-semibold text-tinta">
+                        {MESES_EXTENSO[Number(mes) - 1] ?? mes} / {ano}
+                      </td>
+                      <td className="px-5 py-3 text-right tabular-nums text-grafite">
+                        {brl(m.previsto)}
+                      </td>
+                      <td className="px-5 py-3 text-right font-semibold tabular-nums text-sucesso">
+                        {brl(m.recebido)}
+                      </td>
+                      <td
+                        className={`px-5 py-3 text-right tabular-nums ${
+                          aberto > 0 ? "font-semibold text-alerta" : "text-cinza-claro"
+                        }`}
+                      >
+                        {aberto > 0 ? brl(aberto) : "—"}
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-nevoa-2">
+                            <div
+                              className="h-full rounded-full bg-sucesso"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-9 text-right text-[11px] font-semibold tabular-nums text-cinza">
+                            {pct}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* ── ABA 3: FATURAMENTO POR CLIENTE NO PERÍODO ── */}
+      {abaFinanceiro === "clientes" && (
+        <section className="cartao overflow-hidden rounded-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-5 py-4">
+            <div>
+              <h3 className="font-display text-base font-bold text-tinta">
+                Faturamento por Cliente · {tituloPeriodoTopo}
+              </h3>
+              <p className="text-xs text-cinza">
+                Clique em um cliente para filtrar todos os lançamentos dele.
+              </p>
+            </div>
+            <span className="font-display text-sm font-bold text-tinta">
+              {brl(porClientePeriodo.total)}
+            </span>
+          </div>
+          {porClientePeriodo.itens.length === 0 ? (
+            <p className="p-8 text-center text-sm text-cinza">
+              Nenhuma receita encontrada neste período.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-borda bg-nevoa text-[11px] text-cinza uppercase">
+                  <tr>
+                    <th className="px-5 py-3">Cliente</th>
+                    <th className="px-5 py-3 text-right">Cobranças</th>
+                    <th className="px-5 py-3 text-right">Previsto</th>
+                    <th className="px-5 py-3 text-right">Recebido</th>
+                    <th className="px-5 py-3 text-right">Em aberto</th>
+                    <th className="px-5 py-3 w-36">Participação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borda">
+                  {porClientePeriodo.itens.map((c) => {
+                    const aberto = Math.max(0, c.previsto - c.recebido);
+                    const part =
+                      porClientePeriodo.total > 0
+                        ? Math.round((c.previsto / porClientePeriodo.total) * 100)
+                        : 0;
+                    return (
+                      <tr
+                        key={c.nome}
+                        onClick={() => {
+                          setRecorte((r) => ({
+                            ...r,
+                            clienteId: c.id ?? "agencia",
+                          }));
+                          setAbaFinanceiro("geral");
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-nevoa/60"
+                      >
+                        <td className="px-5 py-3 font-semibold text-tinta">{c.nome}</td>
+                        <td className="px-5 py-3 text-right tabular-nums text-cinza">{c.qtd}</td>
+                        <td className="px-5 py-3 text-right tabular-nums text-grafite">
+                          {brl(c.previsto)}
+                        </td>
+                        <td className="px-5 py-3 text-right font-semibold tabular-nums text-sucesso">
+                          {brl(c.recebido)}
+                        </td>
+                        <td
+                          className={`px-5 py-3 text-right tabular-nums ${
+                            aberto > 0 ? "font-semibold text-alerta" : "text-cinza-claro"
+                          }`}
+                        >
+                          {aberto > 0 ? brl(aberto) : "—"}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-nevoa-2">
+                              <div
+                                className="h-full rounded-full bg-mrg-500"
+                                style={{ width: `${Math.max(part, 2)}%` }}
+                              />
+                            </div>
+                            <span className="w-8 text-right text-[11px] tabular-nums text-cinza">
+                              {part}%
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {abaFinanceiro === "geral" && (
+      <>
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="cartao p-5 lg:col-span-2">
           <h2 className="font-display text-base font-bold text-tinta">
@@ -711,125 +1118,12 @@ export function Lancamentos({
               <Download className="size-4" />
               Exportar
             </button>
-            <button
-              type="button"
-              onClick={() => setMostrarResumoMensal((v) => !v)}
-              aria-pressed={mostrarResumoMensal}
-              className="foco-anel inline-flex h-9 items-center gap-1.5 rounded-sm border border-borda-forte bg-nevoa px-3 text-xs font-medium text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
-            >
-              {mostrarResumoMensal ? "Ocultar resumo mensal" : "Resumo mensal (planilha)"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCriandoCategoria(true)}
-              className="foco-anel inline-flex h-9 items-center gap-1.5 rounded-sm border border-borda-forte bg-nevoa px-3 text-xs font-medium text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
-            >
-              <Tag className="size-3.5" />
-              + Categoria
-            </button>
             <Botao tamanho="sm" onClick={() => setCriando(true)}>
               <Plus className="size-4" />
               Novo lançamento
             </Botao>
           </div>
         </div>
-
-        {mostrarResumoMensal && resumoMensalPlanilha.length > 0 && (
-          <div className="cartao overflow-hidden">
-            <div className="flex items-center justify-between border-b border-borda px-5 py-3">
-              <div>
-                <h3 className="font-display text-sm font-bold text-tinta">
-                  Resumo mensal · Previsto × Recebido
-                </h3>
-                <p className="text-xs text-cinza">
-                  Espelho da aba &quot;Resumo mensal&quot; da planilha ({resumoMensalPlanilha.length} meses)
-                </p>
-              </div>
-            </div>
-            <div className="max-h-72 overflow-y-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-borda bg-nevoa text-[11px] text-cinza uppercase">
-                  <tr>
-                    <th className="px-5 py-2.5">Mês / Ano</th>
-                    <th className="px-5 py-2.5 text-right">Total Previsto</th>
-                    <th className="px-5 py-2.5 text-right">Total Recebido</th>
-                    <th className="px-5 py-2.5 text-right">Em aberto</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {resumoMensalPlanilha.map((m) => {
-                    const aberto = Math.max(0, m.previsto - m.recebido);
-                    const [ano, mes] = m.mes.split("-");
-                    return (
-                      <tr key={m.mes} className="hover:bg-nevoa/50">
-                        <td className="px-5 py-2 font-medium text-tinta">{mes}/{ano}</td>
-                        <td className="px-5 py-2 text-right tabular-nums text-grafite">{brl(m.previsto)}</td>
-                        <td className="px-5 py-2 text-right font-semibold tabular-nums text-sucesso">{brl(m.recebido)}</td>
-                        <td className={`px-5 py-2 text-right tabular-nums ${aberto > 0 ? "font-semibold text-alerta" : "text-cinza-claro"}`}>
-                          {aberto > 0 ? brl(aberto) : "—"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {criandoCategoria && (
-          <Sobreposicao onClick={() => setCriandoCategoria(false)}>
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="cartao w-full max-w-md space-y-4 p-6"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-base font-bold text-tinta">
-                    Nova categoria personalizada
-                  </h3>
-                  <p className="mt-0.5 text-xs text-cinza">
-                    Classifique receitas e despesas exatamente como no seu controle financeiro.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCriandoCategoria(false)}
-                  className="text-cinza hover:text-tinta"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <form onSubmit={salvarNovaCategoria} className="space-y-4">
-                <Campo rotulo="Nome da categoria">
-                  <Entrada
-                    required
-                    value={novaCatNome}
-                    onChange={(e) => setNovaCatNome(e.target.value)}
-                    placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
-                  />
-                </Campo>
-                <Campo rotulo="Tipo">
-                  <Selecao
-                    value={novaCatTipo}
-                    onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
-                  >
-                    <option value="despesa">Despesa</option>
-                    <option value="receita">Receita</option>
-                  </Selecao>
-                </Campo>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
-                    Cancelar
-                  </Botao>
-                  <Botao type="submit" disabled={salvandoCat}>
-                    {salvandoCat ? "Salvando…" : "Criar categoria"}
-                  </Botao>
-                </div>
-              </form>
-            </div>
-          </Sobreposicao>
-        )}
 
         <BarraFiltros
           recorte={recorte}
@@ -1005,6 +1299,62 @@ export function Lancamentos({
           <span className="max-sm:sr-only">Novo lançamento</span>
         </Botao>
       </div>
+      </>
+      )}
+
+      {criandoCategoria && (
+        <Sobreposicao onClick={() => setCriandoCategoria(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="cartao w-full max-w-md space-y-4 p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold text-tinta">
+                  Nova categoria personalizada
+                </h3>
+                <p className="mt-0.5 text-xs text-cinza">
+                  Classifique receitas e despesas exatamente como no seu controle financeiro.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCriandoCategoria(false)}
+                className="text-cinza hover:text-tinta"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <form onSubmit={salvarNovaCategoria} className="space-y-4">
+              <Campo rotulo="Nome da categoria">
+                <Entrada
+                  required
+                  value={novaCatNome}
+                  onChange={(e) => setNovaCatNome(e.target.value)}
+                  placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
+                />
+              </Campo>
+              <Campo rotulo="Tipo">
+                <Selecao
+                  value={novaCatTipo}
+                  onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
+                >
+                  <option value="despesa">Despesa</option>
+                  <option value="receita">Receita</option>
+                </Selecao>
+              </Campo>
+              <div className="flex justify-end gap-2 pt-2">
+                <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
+                  Cancelar
+                </Botao>
+                <Botao type="submit" disabled={salvandoCat}>
+                  {salvandoCat ? "Salvando…" : "Criar categoria"}
+                </Botao>
+              </div>
+            </form>
+          </div>
+        </Sobreposicao>
+      )}
 
       {baixando && (
         <ConfirmarBaixa
