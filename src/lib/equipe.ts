@@ -1,5 +1,6 @@
 import "server-only";
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { criarClienteAdmin } from "@/lib/supabase/servidor";
+import { pode } from "@/lib/papeis";
 import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import { obterSessao } from "@/lib/sessao";
 import { emDias } from "@/lib/tempo";
@@ -90,9 +91,9 @@ export async function carregarEquipe(): Promise<Equipe> {
 
   try {
     const sessao = await obterSessao();
-    if (!sessao) return VAZIO;
+    if (!sessao || !pode(sessao.papel, "equipe", "ver")) return VAZIO;
 
-    const db = await criarClienteServidor();
+    const db = criarClienteAdmin();
     const [{ data: linhas, error: erroMembros }, { data: pendentes, error: erroConvites }] =
       await Promise.all([
         db
