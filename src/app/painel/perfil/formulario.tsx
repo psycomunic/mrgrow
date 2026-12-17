@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Botao } from "@/components/ui/botao";
 import { Campo, Entrada } from "@/components/ui/campo";
 import { Etiqueta } from "@/components/ui/etiqueta";
-import { EnvioArquivo, type ArquivoAnexado } from "@/components/painel/envio-arquivo";
+import { AvatarComRecorte } from "@/components/painel/avatar-com-recorte";
 import { ROTULO_PAPEL, type Papel } from "@/lib/papeis";
 import { salvarPerfil, trocarSenha, type DadosPerfil } from "./acoes";
 
@@ -25,19 +25,6 @@ export function FormularioPerfil({
   const [salvo, setSalvo] = useState(inicial);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-
-  const [foto, setFoto] = useState<ArquivoAnexado | null>(
-    inicial.avatar_url
-      ? {
-          id: null,
-          nome: "Foto de perfil",
-          caminho: "",
-          mime: "image/png",
-          tamanho: 0,
-          url: inicial.avatar_url,
-        }
-      : null,
-  );
 
   const [nova, setNova] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -86,18 +73,13 @@ export function FormularioPerfil({
         </p>
 
         <form onSubmit={enviar} className="mt-5 space-y-4" noValidate>
-          <EnvioArquivo
-            valor={foto}
-            aoMudar={(a) => {
-              setFoto(a);
-              setDados((d) => ({ ...d, avatar_url: a?.url ?? "" }));
+          <AvatarComRecorte
+            valorUrl={dados.avatar_url}
+            nome={dados.nome_completo || email}
+            aoMudarUrl={(url) => {
+              setDados((d) => ({ ...d, avatar_url: url }));
               setErro(null);
             }}
-            escopo="perfis"
-            recurso="visao"
-            rotulo="Foto"
-            imagem
-            dica="PNG, JPEG ou WEBP — até 10 MB."
           />
 
           <Campo rotulo="Nome completo">
