@@ -44,10 +44,11 @@ export async function salvarPerfil(d: DadosPerfil): Promise<Resultado> {
   const ctx = await contextoDeAcao("visao", "ver");
   if (ctx.estado === "demo") return { ok: true, demo: true };
   if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
-  const { sessao, db } = ctx;
+  const { sessao } = ctx;
 
   try {
-    const { error } = await db
+    const admin = criarClienteAdmin();
+    const { error } = await admin
       .from("perfis")
       .update({
         nome_completo: d.nome_completo.trim(),
@@ -60,9 +61,39 @@ export async function salvarPerfil(d: DadosPerfil): Promise<Resultado> {
     if (error) return falha("salvarPerfil", error, "Não foi possível salvar.");
 
     revalidatePath("/painel", "layout");
+    revalidatePath("/painel/perfil");
     return { ok: true, demo: false };
   } catch (e) {
     return falha("salvarPerfil", e, "Não foi possível salvar.");
+  }
+}
+
+/** Salva imediatamente a foto de perfil do próprio usuário logado. */
+export async function salvarAvatarPerfil(avatarUrl: string): Promise<Resultado> {
+  const urlLimpa = avatarUrl.trim();
+  if (urlLimpa && !/^https:\/\//i.test(urlLimpa)) {
+    return { ok: false, demo: false, erro: "Endereço de foto inválido." };
+  }
+
+  const ctx = await contextoDeAcao("visao", "ver");
+  if (ctx.estado === "demo") return { ok: true, demo: true };
+  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
+  const { sessao } = ctx;
+
+  try {
+    const admin = criarClienteAdmin();
+    const { error } = await admin
+      .from("perfis")
+      .update({ avatar_url: urlLimpa || null })
+      .eq("id", sessao.usuarioId);
+
+    if (error) return falha("salvarAvatarPerfil", error, "Não foi possível salvar a foto.");
+
+    revalidatePath("/painel", "layout");
+    revalidatePath("/painel/perfil");
+    return { ok: true, demo: false };
+  } catch (e) {
+    return falha("salvarAvatarPerfil", e, "Não foi possível salvar a foto.");
   }
 }
 

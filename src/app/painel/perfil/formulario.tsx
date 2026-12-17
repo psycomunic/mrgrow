@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/ui/botao";
@@ -8,7 +9,7 @@ import { Campo, Entrada } from "@/components/ui/campo";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { AvatarComRecorte } from "@/components/painel/avatar-com-recorte";
 import { ROTULO_PAPEL, type Papel } from "@/lib/papeis";
-import { salvarPerfil, trocarSenha, type DadosPerfil } from "./acoes";
+import { salvarAvatarPerfil, salvarPerfil, trocarSenha, type DadosPerfil } from "./acoes";
 
 export function FormularioPerfil({
   inicial,
@@ -21,6 +22,7 @@ export function FormularioPerfil({
   papel: Papel;
   organizacao: string;
 }) {
+  const router = useRouter();
   const [dados, setDados] = useState(inicial);
   const [salvo, setSalvo] = useState(inicial);
   const [enviando, setEnviando] = useState(false);
@@ -49,6 +51,7 @@ export function FormularioPerfil({
     if (!r.ok) return setErro(r.erro ?? "Não foi possível salvar.");
     setSalvo(dados);
     toast.success(r.demo ? "Salvo na tela (modo demonstração)." : "Perfil atualizado.");
+    router.refresh();
   }
 
   async function enviarSenha(e: React.FormEvent) {
@@ -76,9 +79,16 @@ export function FormularioPerfil({
           <AvatarComRecorte
             valorUrl={dados.avatar_url}
             nome={dados.nome_completo || email}
-            aoMudarUrl={(url) => {
+            aoMudarUrl={async (url) => {
               setDados((d) => ({ ...d, avatar_url: url }));
               setErro(null);
+              const r = await salvarAvatarPerfil(url);
+              if (!r.ok) {
+                toast.error(r.erro ?? "Não foi possível atualizar a foto no perfil.");
+                return;
+              }
+              setSalvo((s) => ({ ...s, avatar_url: url }));
+              router.refresh();
             }}
           />
 

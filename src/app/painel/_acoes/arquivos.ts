@@ -34,7 +34,8 @@ export async function enviarArquivo(dados: FormData): Promise<ResultadoEnvio> {
     return { ok: false, demo: false, erro: "Nenhum arquivo recebido." };
   }
 
-  const ctx = await contextoDeAcao(recurso as never, "editar");
+  const acao = escopo === "perfis" && recurso === "visao" ? "ver" : "editar";
+  const ctx = await contextoDeAcao(recurso as never, acao);
   if (ctx.estado === "demo") {
     /* Sem banco não há onde guardar. Devolve o arquivo como se tivesse
        ido, para a tela poder ser percorrida, e avisa que não persistiu. */
