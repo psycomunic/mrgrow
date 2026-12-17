@@ -290,3 +290,117 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* ── Glassmorphism da Barra Lateral & Scrollbar Discreta ─────── */
+
+.sidebar-vidro {
+  background:
+    radial-gradient(120% 55% at 0% 0%, rgb(22 104 245 / 0.18), transparent 62%),
+    radial-gradient(90% 45% at 100% 100%, rgb(87 152 255 / 0.10), transparent 60%),
+    linear-gradient(180deg, rgb(18 22 33 / 0.78) 0%, rgb(11 14 21 / 0.86) 100%);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 0 rgb(255 255 255 / 0.04),
+    0 20px 50px -20px rgb(0 0 0 / 0.85),
+    0 0 0 1px rgb(22 104 245 / 0.08);
+}
+
+[data-tema="claro"] .tema-painel .sidebar-vidro {
+  background:
+    radial-gradient(120% 55% at 0% 0%, rgb(22 104 245 / 0.10), transparent 60%),
+    radial-gradient(90% 45% at 100% 100%, rgb(87 152 255 / 0.08), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.82) 0%, rgb(244 247 252 / 0.78) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.95),
+    0 18px 44px -22px rgb(15 23 42 / 0.18),
+    0 0 0 1px rgb(15 23 42 / 0.05);
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar-nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-nav-scroll::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+  border: none;
+}
+.sidebar-nav-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(87 152 255 / 0.45);
+}
+[data-tema="claro"] .tema-painel .sidebar-nav-scroll::-webkit-scrollbar-thumb {
+  background: rgb(15 23 42 / 0.12);
+}
+
+/* ── Preload da Lâmpada MR Grow ──────────────────────────────── */
+
+@keyframes lampada-acender {
+  0% {
+    opacity: 0.22;
+    transform: scale(0.92);
+    filter: drop-shadow(0 0 0px rgb(87 152 255 / 0));
+  }
+  28% {
+    opacity: 0.55;
+    transform: scale(0.98);
+    filter: drop-shadow(0 0 10px rgb(87 152 255 / 0.35));
+  }
+  42% {
+    opacity: 0.35;
+    transform: scale(0.97);
+    filter: drop-shadow(0 0 6px rgb(87 152 255 / 0.2));
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 32px rgb(87 152 255 / 0.95)) drop-shadow(0 0 12px rgb(255 255 255 / 0.75));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 24px rgb(87 152 255 / 0.75)) drop-shadow(0 0 8px rgb(255 255 255 / 0.45));
+  }
+}
+
+@keyframes onda-luz {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+@keyframes barra-carregar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animar-lampada-acender {
+  animation: lampada-acender 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animar-onda-luz {
+  animation: onda-luz 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.35s infinite;
+}
+
+.animar-barra-carregar {
+  animation: barra-carregar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
