@@ -78,17 +78,21 @@ function AvatarCliente({
 }) {
   const dim =
     tamanho === "xs"
-      ? "size-5 rounded-md text-[9px]"
+      ? "size-7 rounded-lg text-[10px]"
       : tamanho === "md"
-        ? "size-10 rounded-xl text-xs"
-        : "size-6 rounded-lg text-[10px]";
+        ? "size-14 rounded-2xl text-sm shadow-md"
+        : "size-9 rounded-xl text-xs shadow-sm";
 
   if (agencia) {
     return (
       <span
         className={`grid shrink-0 place-items-center border border-mrg-400/40 bg-mrg-500/20 text-acento-forte ${dim}`}
       >
-        <Lampada className={tamanho === "md" ? "h-5 w-auto" : "h-3 w-auto"} />
+        <Lampada
+          className={
+            tamanho === "md" ? "h-7 w-auto" : tamanho === "sm" ? "h-4.5 w-auto" : "h-3.5 w-auto"
+          }
+        />
       </span>
     );
   }
@@ -633,7 +637,7 @@ export function CentralConteudo({
             <button
               type="button"
               onClick={() => setClienteFiltro("todos")}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`inline-flex shrink-0 items-center gap-2.5 rounded-2xl border px-4 py-2 text-xs font-semibold transition-all ${
                 clienteFiltro === "todos"
                   ? "border-mrg-400/50 bg-mrg-500/20 text-acento-forte shadow-[0_0_16px_-6px_rgba(22,104,245,0.75)]"
                   : "border-borda bg-concha/65 text-grafite hover:border-borda-forte hover:text-tinta"
@@ -652,7 +656,7 @@ export function CentralConteudo({
                   key={cli.id}
                   type="button"
                   onClick={() => setClienteFiltro(ativo ? "todos" : cli.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                  className={`inline-flex shrink-0 items-center gap-2.5 rounded-2xl border py-1.5 pl-2 pr-3.5 text-xs font-semibold transition-all ${
                     ativo
                       ? "border-mrg-400/55 bg-mrg-500/20 text-acento-forte shadow-[0_0_16px_-6px_rgba(22,104,245,0.75)]"
                       : "border-borda bg-concha/65 text-grafite hover:border-borda-forte hover:bg-nevoa hover:text-tinta"
@@ -662,7 +666,7 @@ export function CentralConteudo({
                     nome={cli.nome}
                     logoUrl={cli.logoUrl}
                     agencia={cli.agencia}
-                    tamanho="xs"
+                    tamanho="sm"
                   />
                   <span className="max-w-36 truncate">{cli.nome}</span>
                   <span
