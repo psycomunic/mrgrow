@@ -43,6 +43,7 @@ export type Recurso =
   | "automacoes"
   | "relatorios"
   | "bio"
+  | "conteudo"
   | "equipe"
   | "configuracoes";
 
@@ -56,31 +57,31 @@ export const MATRIZ: Record<Papel, Partial<Record<Recurso, Acao[]>>> = {
   proprietario: {
     visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO,
     projetos: TUDO, tarefas: TUDO, metricas: TUDO, integracoes: TUDO,
-    automacoes: TUDO, relatorios: TUDO, bio: TUDO, equipe: TUDO, configuracoes: TUDO,
+    automacoes: TUDO, relatorios: TUDO, bio: TUDO, conteudo: TUDO, equipe: TUDO, configuracoes: TUDO,
   },
   administrador: {
     visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO,
     projetos: TUDO, tarefas: TUDO, metricas: TUDO, integracoes: TUDO,
-    automacoes: TUDO, relatorios: TUDO, bio: TUDO, equipe: TUDO, configuracoes: EDICAO,
+    automacoes: TUDO, relatorios: TUDO, bio: TUDO, conteudo: TUDO, equipe: TUDO, configuracoes: EDICAO,
   },
   gestor: {
     visao: LEITURA, crm: TUDO, clientes: EDICAO, propostas: TUDO, financeiro: LEITURA,
     projetos: TUDO, tarefas: TUDO, metricas: LEITURA, integracoes: EDICAO,
-    automacoes: EDICAO, relatorios: EDICAO, bio: TUDO, equipe: LEITURA,
+    automacoes: EDICAO, relatorios: EDICAO, bio: TUDO, conteudo: TUDO, equipe: LEITURA,
   },
   /* Comercial vive no funil: fecha negócio, monta proposta e cadastra a
      conta que entra. Não toca em mídia nem em dinheiro — vê o próprio
      resultado em Métricas, e só. */
   comercial: {
     visao: LEITURA, crm: TUDO, propostas: TUDO, clientes: EDICAO,
-    tarefas: TUDO, projetos: LEITURA, metricas: LEITURA, relatorios: LEITURA, bio: LEITURA,
+    tarefas: TUDO, projetos: LEITURA, metricas: LEITURA, relatorios: LEITURA, bio: LEITURA, conteudo: LEITURA,
   },
   /* Marketing toca a entrega: campanha, criativo, projeto e relatório.
      Enxerga o funil para saber o que está entrando, mas não mexe nele. */
   marketing: {
     visao: LEITURA, crm: LEITURA, clientes: LEITURA,
     projetos: TUDO, tarefas: TUDO, metricas: LEITURA,
-    integracoes: EDICAO, automacoes: EDICAO, relatorios: TUDO, bio: TUDO,
+    integracoes: EDICAO, automacoes: EDICAO, relatorios: TUDO, bio: TUDO, conteudo: TUDO,
   },
   /* Os três papéis de produção dividem o mesmo território: entregam o
      que foi vendido. Nenhum abre o funil, o financeiro ou as
@@ -90,33 +91,33 @@ export const MATRIZ: Record<Papel, Partial<Record<Recurso, Acao[]>>> = {
      porque é ele quem sabe o que falta para a página ir ao ar. */
   web_design: {
     visao: LEITURA, clientes: LEITURA,
-    projetos: TUDO, tarefas: TUDO, relatorios: LEITURA, bio: TUDO,
+    projetos: TUDO, tarefas: TUDO, relatorios: LEITURA, bio: TUDO, conteudo: EDICAO,
   },
 
   /* Social media precisa ver métrica: é o único jeito de saber qual post
      rendeu e repetir o que funcionou. */
   social_media: {
     visao: LEITURA, clientes: LEITURA,
-    projetos: EDICAO, tarefas: TUDO, metricas: LEITURA, relatorios: LEITURA, bio: EDICAO,
+    projetos: EDICAO, tarefas: TUDO, metricas: LEITURA, relatorios: LEITURA, bio: EDICAO, conteudo: TUDO,
   },
 
   /* O editor recebe demanda e entrega corte. Não precisa de métrica nem
      de relatório — precisa saber de quem é o vídeo e para quando. */
   editor_video: {
     visao: LEITURA, clientes: LEITURA,
-    projetos: EDICAO, tarefas: TUDO,
+    projetos: EDICAO, tarefas: TUDO, conteudo: EDICAO,
   },
 
   operador: {
     visao: LEITURA, crm: EDICAO, clientes: LEITURA, propostas: LEITURA,
-    projetos: EDICAO, tarefas: TUDO, metricas: LEITURA, relatorios: LEITURA, bio: LEITURA,
+    projetos: EDICAO, tarefas: TUDO, metricas: LEITURA, relatorios: LEITURA, bio: LEITURA, conteudo: LEITURA,
   },
   financeiro: {
     visao: LEITURA, clientes: LEITURA, propostas: LEITURA, financeiro: TUDO,
     relatorios: LEITURA,
   },
   cliente: {
-    metricas: LEITURA, relatorios: LEITURA, tarefas: LEITURA, financeiro: LEITURA, bio: LEITURA,
+    metricas: LEITURA, relatorios: LEITURA, tarefas: LEITURA, financeiro: LEITURA, bio: LEITURA, conteudo: LEITURA,
   },
 };
 

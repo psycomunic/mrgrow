@@ -1,0 +1,869 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Grid3x3,
+  KanbanSquare,
+  List,
+  Plus,
+  Search,
+  Sparkles,
+  Target,
+} from "lucide-react";
+import {
+  CANAIS_CONTEUDO,
+  ETAPAS_CONTEUDO,
+  FORMATOS_CONTEUDO,
+  PILARES_CONTEUDO,
+  TEMPLATES_ROTEIRO,
+  type Conteudo,
+  type EtapaConteudo,
+  type FormatoConteudo,
+  type MetaConteudoCliente,
+} from "@/lib/conteudo-dados";
+import type { ClienteSimples, MembroEquipe } from "@/lib/conteudo";
+import { criarConteudo, moverEtapaConteudo, reagendarConteudo, salvarMetaConteudo } from "./acoes";
+import { FichaConteudo } from "./ficha-conteudo";
+
+type Visao = "kanban" | "calendario" | "grid" | "lista";
+
+const MESES_PT = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function dataCurtaBR(iso: string | null) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function CentralConteudo({
+  iniciais,
+  clientes,
+  equipe,
+  metasIniciais,
+}: {
+  iniciais: Conteudo[];
+  clientes: ClienteSimples[];
+  equipe: MembroEquipe[];
+  metasIniciais: MetaConteudoCliente[];
+}) {
+  const router = useRouter();
+  const [pendente, iniciar] = useTransition();
+  const [conteudos, setConteudos] = useState<Conteudo[]>(iniciais);
+  const [metas, setMetas] = useState<MetaConteudoCliente[]>(metasIniciais);
+
+  const [visao, setVisao] = useState<Visao>("kanban");
+  const [clienteFiltro, setClienteFiltro] = useState<string>("todos");
+  const [formatoFiltro, setFormatoFiltro] = useState<string>("todos");
+  const [canalFiltro, setCanalFiltro] = useState<string>("todos");
+  const [busca, setBusca] = useState("");
+
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const [arrastandoId, setArrastandoId] = useState<string | null>(null);
+
+  // Estado do calendário
+  const agora = new Date();
+  const [mesCal, setMesCal] = useState(agora.getMonth());
+  const [anoCal, setAnoCal] = useState(agora.getFullYear());
+
+  // Modal de criação rápida
+  const [modalCriar, setModalCriar] = useState(false);
+  const [novoTitulo, setNovoTitulo] = useState("");
+  const [novoClienteId, setNovoClienteId] = useState("");
+  const [novaEtapa, setNovaEtapa] = useState<EtapaConteudo>("ideias");
+  const [novoFormato, setNovoFormato] = useState<FormatoConteudo>("reels");
+  const [novoCanal, setNovoCanal] = useState("instagram_reels");
+  const [novoPilar, setNovoPilar] = useState("autoridade");
+  const [novaDataPub, setNovaDataPub] = useState("");
+  const [templateEscolhido, setTemplateEscolhido] = useState("");
+
+  // Modal de meta mensal do cliente
+  const [editandoMeta, setEditandoMeta] = useState(false);
+  const [metaForm, setMetaForm] = useState<MetaConteudoCliente>({
+    cliente_id: "",
+    reels_mes: 8,
+    carrosseis_mes: 4,
+    estaticos_mes: 4,
+    stories_mes: 20,
+    criativos_ads_mes: 4,
+  });
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return conteudos.filter((c) => {
+      if (clienteFiltro !== "todos" && c.cliente_id !== clienteFiltro) return false;
+      if (formatoFiltro !== "todos" && c.formato !== formatoFiltro) return false;
+      if (canalFiltro !== "todos" && !c.canais.includes(canalFiltro)) return false;
+      if (q && !`${c.titulo} ${c.cliente_nome ?? ""} ${c.gancho ?? ""}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [conteudos, clienteFiltro, formatoFiltro, canalFiltro, busca]);
+
+  const aberto = conteudos.find((c) => c.id === abertoId) ?? null;
+
+  // Meta do cliente selecionado
+  const metaClienteAtivo =
+    clienteFiltro !== "todos"
+      ? metas.find((m) => m.cliente_id === clienteFiltro) ?? {
+          cliente_id: clienteFiltro,
+          reels_mes: 8,
+          carrosseis_mes: 4,
+          estaticos_mes: 4,
+          stories_mes: 20,
+          criativos_ads_mes: 4,
+        }
+      : null;
+
+  const entregasMesCliente = useMemo(() => {
+    if (clienteFiltro === "todos") return null;
+    const prefixo = `${anoCal}-${String(mesCal + 1).padStart(2, "0")}`;
+    const doMes = conteudos.filter(
+      (c) =>
+        c.cliente_id === clienteFiltro &&
+        ((c.data_publicacao && c.data_publicacao.startsWith(prefixo)) ||
+          (!c.data_publicacao && c.criado_em.startsWith(prefixo))),
+    );
+    return {
+      reels: doMes.filter((c) => c.formato === "reels" || c.formato === "tiktok").length,
+      carrosseis: doMes.filter((c) => c.formato === "carrossel").length,
+      estaticos: doMes.filter((c) => c.formato === "estatico").length,
+      stories: doMes.filter((c) => c.formato === "stories").length,
+      ads: doMes.filter((c) => c.formato === "criativo_ads").length,
+    };
+  }, [conteudos, clienteFiltro, anoCal, mesCal]);
+
+  function abrirModalCriar(etapaInicial: EtapaConteudo = "ideias", dataIso?: string) {
+    setNovaEtapa(etapaInicial);
+    setNovoClienteId(clienteFiltro !== "todos" ? clienteFiltro : "");
+    setNovaDataPub(dataIso ?? "");
+    setNovoTitulo("");
+    setTemplateEscolhido("");
+    setModalCriar(true);
+  }
+
+  function aoCriar(e: React.FormEvent) {
+    e.preventDefault();
+    const tpl = TEMPLATES_ROTEIRO.find((t) => t.id === templateEscolhido);
+    iniciar(async () => {
+      const res = await criarConteudo({
+        titulo: novoTitulo,
+        cliente_id: novoClienteId || null,
+        etapa: novaEtapa,
+        formato: novoFormato,
+        canais: [novoCanal],
+        pilar: novoPilar,
+        data_publicacao: novaDataPub ? new Date(`${novaDataPub}T12:00:00`).toISOString() : null,
+        gancho: tpl?.gancho ?? null,
+        roteiro: tpl?.roteiro ?? null,
+        cta: tpl?.cta ?? null,
+      });
+
+      if (!res.ok) {
+        toast.error(res.erro ?? "Não foi possível criar.");
+        return;
+      }
+
+      toast.success("Conteúdo criado!");
+      setModalCriar(false);
+      router.refresh();
+    });
+  }
+
+  function aoSoltarNaEtapa(etapaDestino: EtapaConteudo) {
+    if (!arrastandoId) return;
+    const id = arrastandoId;
+    setArrastandoId(null);
+    const anterior = conteudos;
+    setConteudos((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, etapa: etapaDestino } : c)),
+    );
+    iniciar(async () => {
+      const res = await moverEtapaConteudo(id, etapaDestino);
+      if (!res.ok) {
+        setConteudos(anterior);
+        toast.error(res.erro ?? "Erro ao mover card.");
+      }
+    });
+  }
+
+  function aoSoltarNoDia(diaStr: string) {
+    if (!arrastandoId) return;
+    const id = arrastandoId;
+    setArrastandoId(null);
+    const novaIso = new Date(`${diaStr}T12:00:00`).toISOString();
+    const anterior = conteudos;
+    setConteudos((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, data_publicacao: novaIso } : c)),
+    );
+    iniciar(async () => {
+      const res = await reagendarConteudo(id, novaIso);
+      if (!res.ok) {
+        setConteudos(anterior);
+        toast.error(res.erro ?? "Erro ao reagendar.");
+      } else {
+        toast.success(`Reagendado para ${diaStr.split("-").reverse().join("/")}`);
+      }
+    });
+  }
+
+  function aoSalvarMeta(e: React.FormEvent) {
+    e.preventDefault();
+    iniciar(async () => {
+      const res = await salvarMetaConteudo(metaForm);
+      if (!res.ok) {
+        toast.error(res.erro ?? "Erro ao salvar meta.");
+        return;
+      }
+      setMetas((prev) => [
+        ...prev.filter((m) => m.cliente_id !== metaForm.cliente_id),
+        metaForm,
+      ]);
+      setEditandoMeta(false);
+      toast.success("Meta mensal do cliente salva!");
+    });
+  }
+
+  // Dias do calendário mensal
+  const diasCalendario = useMemo(() => {
+    const primeiroDia = new Date(anoCal, mesCal, 1);
+    const ultimoDia = new Date(anoCal, mesCal + 1, 0);
+    const celulas: { data: string | null; dia: number | null }[] = [];
+    for (let i = 0; i < primeiroDia.getDay(); i++) {
+      celulas.push({ data: null, dia: null });
+    }
+    for (let d = 1; d <= ultimoDia.getDate(); d++) {
+      const iso = `${anoCal}-${String(mesCal + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      celulas.push({ data: iso, dia: d });
+    }
+    return celulas;
+  }, [anoCal, mesCal]);
+
+  return (
+    <div className="space-y-5">
+      {/* Barra superior: Troca de visão + Filtros + Novo Conteúdo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borda bg-superficie p-3">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-concha p-1">
+          {(
+            [
+              { id: "kanban", rotulo: "Pipeline Trello", icone: <KanbanSquare className="size-3.5" /> },
+              { id: "calendario", rotulo: "Calendário", icone: <CalendarDays className="size-3.5" /> },
+              { id: "grid", rotulo: "Grid Feed", icone: <Grid3x3 className="size-3.5" /> },
+              { id: "lista", rotulo: "Tabela", icone: <List className="size-3.5" /> },
+            ] as { id: Visao; rotulo: string; icone: React.ReactNode }[]
+          ).map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setVisao(v.id)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                visao === v.id
+                  ? "bg-tinta text-concha shadow-xs"
+                  : "text-cinza hover:text-tinta"
+              }`}
+            >
+              {v.icone}
+              {v.rotulo}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={clienteFiltro}
+            onChange={(e) => setClienteFiltro(e.target.value)}
+            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs font-medium text-tinta"
+          >
+            <option value="todos">Todos os clientes</option>
+            {clientes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={formatoFiltro}
+            onChange={(e) => setFormatoFiltro(e.target.value)}
+            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs text-tinta"
+          >
+            <option value="todos">Todos formatos</option>
+            {FORMATOS_CONTEUDO.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.curto}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={canalFiltro}
+            onChange={(e) => setCanalFiltro(e.target.value)}
+            className="h-9 rounded-lg border border-borda bg-concha px-2.5 text-xs text-tinta"
+          >
+            <option value="todos">Todos canais</option>
+            {CANAIS_CONTEUDO.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.curto}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-cinza" />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar pauta..."
+              className="h-9 w-40 rounded-lg border border-borda bg-concha pl-8 pr-3 text-xs text-tinta"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => abrirModalCriar("ideias")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-tinta px-3.5 text-xs font-semibold text-concha hover:opacity-90"
+          >
+            <Plus className="size-4" />
+            Novo conteúdo
+          </button>
+        </div>
+      </div>
+
+      {/* Faixa de Metas Mensais quando 1 cliente está filtrado */}
+      {metaClienteAtivo && entregasMesCliente && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-borda bg-superficie px-5 py-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-tinta">
+            <Target className="size-4 text-acento-forte" />
+            <span>
+              Escopo de {MESES_PT[mesCal]}/{anoCal}:
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span>
+              Reels: <strong>{entregasMesCliente.reels}/{metaClienteAtivo.reels_mes}</strong>
+            </span>
+            <span>
+              Carrosséis: <strong>{entregasMesCliente.carrosseis}/{metaClienteAtivo.carrosseis_mes}</strong>
+            </span>
+            <span>
+              Estáticos: <strong>{entregasMesCliente.estaticos}/{metaClienteAtivo.estaticos_mes}</strong>
+            </span>
+            <span>
+              Stories: <strong>{entregasMesCliente.stories}/{metaClienteAtivo.stories_mes}</strong>
+            </span>
+            <span>
+              Ads: <strong>{entregasMesCliente.ads}/{metaClienteAtivo.criativos_ads_mes}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMetaForm(metaClienteAtivo);
+                setEditandoMeta(true);
+              }}
+              className="text-[11px] font-semibold text-acento-forte hover:underline"
+            >
+              Editar meta
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── VISÃO 1: PIPELINE KANBAN ESTILO TRELLO ──────────────────── */}
+      {visao === "kanban" && (
+        <div className="flex gap-3.5 overflow-x-auto pb-4">
+          {ETAPAS_CONTEUDO.map((etapa) => {
+            const itens = filtrados.filter((c) => c.etapa === etapa.id);
+            return (
+              <div
+                key={etapa.id}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => aoSoltarNaEtapa(etapa.id)}
+                className="flex w-[278px] shrink-0 flex-col rounded-xl border border-borda bg-superficie/80"
+              >
+                <div className="flex items-center justify-between border-b border-borda px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ backgroundColor: etapa.cor }}
+                    />
+                    <h3 className="text-xs font-bold text-tinta">{etapa.rotulo}</h3>
+                  </div>
+                  <span className="rounded-full bg-concha px-2 py-0.5 text-[11px] font-semibold text-cinza">
+                    {itens.length}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col gap-2.5 p-2.5">
+                  {itens.map((card) => {
+                    const feitos = card.checklist.filter((x) => x.feito).length;
+                    const dataStr = dataCurtaBR(card.data_publicacao);
+                    const formatoCurto =
+                      FORMATOS_CONTEUDO.find((f) => f.id === card.formato)?.curto ?? card.formato;
+
+                    return (
+                      <div
+                        key={card.id}
+                        draggable
+                        onDragStart={() => setArrastandoId(card.id)}
+                        onClick={() => setAbertoId(card.id)}
+                        className="cursor-pointer rounded-lg border border-borda bg-concha p-3 shadow-xs transition-all hover:-translate-y-0.5 hover:border-mrg-500/40"
+                      >
+                        {card.capa_url && (
+                          <div className="mb-2.5 h-28 w-full overflow-hidden rounded-md bg-nevoa">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={card.capa_url}
+                              alt=""
+                              className="size-full object-cover"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {card.cliente_nome && (
+                            <span className="rounded bg-mrg-500/15 px-1.5 py-0.5 text-[10px] font-bold text-acento-forte">
+                              {card.cliente_nome}
+                            </span>
+                          )}
+                          <span className="rounded bg-nevoa px-1.5 py-0.5 text-[10px] font-semibold text-cinza">
+                            {formatoCurto}
+                          </span>
+                        </div>
+
+                        <p className="mt-2 text-xs font-bold leading-snug text-tinta">
+                          {card.titulo}
+                        </p>
+
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-cinza">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="size-3" />
+                            {dataStr ?? "Sem data"}
+                          </span>
+                          {card.checklist.length > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                              <CheckCircle2 className="size-3" />
+                              {feitos}/{card.checklist.length}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => abrirModalCriar(etapa.id)}
+                    className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-borda py-2 text-[11px] font-medium text-cinza hover:border-tinta hover:text-tinta"
+                  >
+                    <Plus className="size-3.5" />
+                    Adicionar card
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── VISÃO 2: CALENDÁRIO EDITORIAL ───────────────────────────── */}
+      {visao === "calendario" && (
+        <div className="rounded-xl border border-borda bg-superficie p-4">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-display text-base font-extrabold text-tinta">
+              {MESES_PT[mesCal]} de {anoCal}
+            </h2>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (mesCal === 0) {
+                    setMesCal(11);
+                    setAnoCal((a) => a - 1);
+                  } else {
+                    setMesCal((m) => m - 1);
+                  }
+                }}
+                className="rounded-lg border border-borda bg-concha p-1.5 text-tinta hover:bg-nevoa"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMesCal(agora.getMonth());
+                  setAnoCal(agora.getFullYear());
+                }}
+                className="rounded-lg border border-borda bg-concha px-3 py-1.5 text-xs font-semibold text-tinta hover:bg-nevoa"
+              >
+                Hoje
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (mesCal === 11) {
+                    setMesCal(0);
+                    setAnoCal((a) => a + 1);
+                  } else {
+                    setMesCal((m) => m + 1);
+                  }
+                }}
+                className="rounded-lg border border-borda bg-concha p-1.5 text-tinta hover:bg-nevoa"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-cinza uppercase">
+            {DIAS_SEMANA.map((d) => (
+              <div key={d} className="py-1">
+                {d}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-1 grid grid-cols-7 gap-1.5">
+            {diasCalendario.map((cel, idx) => {
+              if (!cel.data) {
+                return <div key={`empty-${idx}`} className="min-h-28 rounded-lg bg-concha/30" />;
+              }
+              const doDia = filtrados.filter((c) => c.data_publicacao?.startsWith(cel.data!));
+              return (
+                <div
+                  key={cel.data}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => aoSoltarNoDia(cel.data!)}
+                  className="group flex min-h-28 flex-col rounded-lg border border-borda bg-concha p-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-cinza">{cel.dia}</span>
+                    <button
+                      type="button"
+                      onClick={() => abrirModalCriar("roteiro", cel.data!)}
+                      className="rounded p-0.5 text-cinza opacity-0 transition-opacity hover:bg-superficie hover:text-tinta group-hover:opacity-100"
+                      title="Criar conteúdo neste dia"
+                    >
+                      <Plus className="size-3" />
+                    </button>
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {doDia.map((item) => {
+                      const et = ETAPAS_CONTEUDO.find((e) => e.id === item.etapa);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable
+                          onDragStart={() => setArrastandoId(item.id)}
+                          onClick={() => setAbertoId(item.id)}
+                          className="w-full truncate rounded px-1.5 py-1 text-left text-[10px] font-semibold text-white transition-opacity hover:opacity-90"
+                          style={{ backgroundColor: et?.cor ?? "#3b82f6" }}
+                        >
+                          {item.cliente_nome ? `${item.cliente_nome.split(" ")[0]} · ` : ""}
+                          {item.titulo}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── VISÃO 3: SIMULADOR DE GRID DO INSTAGRAM (3×N) ───────────── */}
+      {visao === "grid" && (
+        <div className="mx-auto max-w-md rounded-2xl border border-borda bg-superficie p-5">
+          <div className="mb-4 flex items-center justify-between border-b border-borda pb-3">
+            <div>
+              <h3 className="font-display text-sm font-bold text-tinta">
+                Preview do Feed (Grid 3×N)
+              </h3>
+              <p className="text-xs text-cinza">
+                {clienteFiltro === "todos"
+                  ? "Selecione um cliente no filtro acima para simular o feed exato"
+                  : clientes.find((c) => c.id === clienteFiltro)?.nome}
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-cinza">{filtrados.length} posts</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1">
+            {filtrados.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setAbertoId(item.id)}
+                className="group relative aspect-[4/5] overflow-hidden rounded bg-concha text-left"
+              >
+                {item.capa_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.capa_url}
+                    alt={item.titulo}
+                    className="size-full object-cover transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex size-full flex-col justify-between p-2">
+                    <span className="text-[9px] font-bold uppercase text-cinza">
+                      {item.formato}
+                    </span>
+                    <span className="line-clamp-3 text-[10px] font-semibold leading-tight text-tinta">
+                      {item.titulo}
+                    </span>
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── VISÃO 4: TABELA OPERACIONAL ─────────────────────────────── */}
+      {visao === "lista" && (
+        <div className="overflow-x-auto rounded-xl border border-borda bg-superficie">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-borda bg-nevoa text-[11px] text-cinza uppercase">
+              <tr>
+                <th className="px-4 py-3">Título</th>
+                <th className="px-4 py-3">Cliente</th>
+                <th className="px-4 py-3">Formato</th>
+                <th className="px-4 py-3">Etapa</th>
+                <th className="px-4 py-3">Publicação</th>
+                <th className="px-4 py-3">Aprovação</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-borda">
+              {filtrados.map((item) => {
+                const et = ETAPAS_CONTEUDO.find((e) => e.id === item.etapa);
+                return (
+                  <tr
+                    key={item.id}
+                    onClick={() => setAbertoId(item.id)}
+                    className="cursor-pointer hover:bg-concha"
+                  >
+                    <td className="px-4 py-3 font-semibold text-tinta">{item.titulo}</td>
+                    <td className="px-4 py-3 text-cinza">{item.cliente_nome ?? "—"}</td>
+                    <td className="px-4 py-3 uppercase text-cinza">{item.formato}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${et?.badge ?? ""}`}>
+                        {et?.rotulo ?? item.etapa}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-cinza">{dataCurtaBR(item.data_publicacao) ?? "—"}</td>
+                    <td className="px-4 py-3 text-cinza">{item.status_aprovacao}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Drawer da Ficha Completa */}
+      {aberto && (
+        <FichaConteudo
+          conteudo={aberto}
+          clientes={clientes}
+          equipe={equipe}
+          aoFechar={() => setAbertoId(null)}
+          aoAtualizar={(up) =>
+            setConteudos((prev) => prev.map((c) => (c.id === up.id ? up : c)))
+          }
+          aoExcluir={(id) => setConteudos((prev) => prev.filter((c) => c.id !== id))}
+        />
+      )}
+
+      {/* Modal de Novo Conteúdo */}
+      {modalCriar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-borda bg-concha p-6 shadow-2xl">
+            <h2 className="font-display text-lg font-bold text-tinta">Novo Conteúdo</h2>
+            <form onSubmit={aoCriar} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-cinza">Título / Tema *</label>
+                <input
+                  required
+                  value={novoTitulo}
+                  onChange={(e) => setNovoTitulo(e.target.value)}
+                  placeholder="Ex.: Reels Antes e Depois Brow Lamination"
+                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-sm text-tinta"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Cliente</label>
+                  <select
+                    value={novoClienteId}
+                    onChange={(e) => setNovoClienteId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                  >
+                    <option value="">Sem cliente</option>
+                    {clientes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Formato</label>
+                  <select
+                    value={novoFormato}
+                    onChange={(e) => setNovoFormato(e.target.value as FormatoConteudo)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                  >
+                    {FORMATOS_CONTEUDO.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.rotulo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Canal principal</label>
+                  <select
+                    value={novoCanal}
+                    onChange={(e) => setNovoCanal(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  >
+                    {CANAIS_CONTEUDO.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.curto}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Pilar</label>
+                  <select
+                    value={novoPilar}
+                    onChange={(e) => setNovoPilar(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  >
+                    {PILARES_CONTEUDO.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.rotulo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Data postagem</label>
+                  <input
+                    type="date"
+                    value={novaDataPub}
+                    onChange={(e) => setNovaDataPub(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="inline-flex items-center gap-1 text-xs font-semibold text-cinza">
+                  <Sparkles className="size-3.5 text-amber-500" />
+                  Usar template de roteiro pronto (opcional)
+                </label>
+                <select
+                  value={templateEscolhido}
+                  onChange={(e) => setTemplateEscolhido(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                >
+                  <option value="">Em branco</option>
+                  {TEMPLATES_ROTEIRO.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalCriar(false)}
+                  className="rounded-lg border border-borda px-4 py-2 text-xs font-semibold text-cinza hover:text-tinta"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={pendente}
+                  className="rounded-lg bg-tinta px-4 py-2 text-xs font-semibold text-concha hover:opacity-90 disabled:opacity-50"
+                >
+                  {pendente ? "Criando..." : "Criar conteúdo"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Editar Meta Mensal */}
+      {editandoMeta && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-borda bg-concha p-6 shadow-2xl">
+            <h2 className="font-display text-base font-bold text-tinta">
+              Meta mensal de conteúdo do cliente
+            </h2>
+            <form onSubmit={aoSalvarMeta} className="mt-4 space-y-3">
+              {(
+                [
+                  { k: "reels_mes", r: "Reels / Vídeos por mês" },
+                  { k: "carrosseis_mes", r: "Carrosséis por mês" },
+                  { k: "estaticos_mes", r: "Posts estáticos por mês" },
+                  { k: "stories_mes", r: "Sequências de Stories por mês" },
+                  { k: "criativos_ads_mes", r: "Criativos de Tráfego Pago por mês" },
+                ] as { k: keyof Omit<MetaConteudoCliente, "cliente_id">; r: string }[]
+              ).map((campo) => (
+                <div key={campo.k} className="flex items-center justify-between gap-3">
+                  <label className="text-xs font-medium text-tinta">{campo.r}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={metaForm[campo.k]}
+                    onChange={(e) =>
+                      setMetaForm((prev) => ({ ...prev, [campo.k]: Number(e.target.value) || 0 }))
+                    }
+                    className="w-20 rounded-lg border border-borda bg-superficie px-2.5 py-1.5 text-right text-xs text-tinta"
+                  />
+                </div>
+              ))}
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditandoMeta(false)}
+                  className="rounded-lg border border-borda px-4 py-2 text-xs font-semibold text-cinza"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={pendente}
+                  className="rounded-lg bg-tinta px-4 py-2 text-xs font-semibold text-concha"
+                >
+                  Salvar meta
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

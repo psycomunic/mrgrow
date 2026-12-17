@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  BarChart3, Building2, CircleCheckBig, CircleDollarSign, FileBarChart, FileText, Filter,
+  BarChart3, Building2, CircleCheckBig, CircleDollarSign, Clapperboard, FileBarChart, FileText, Filter,
   FolderKanban, LayoutDashboard, Link2, Plug, Settings, Users, Wallet, Zap,
   type LucideIcon,
 } from "lucide-react";
 
 const MAPA: Record<string, LucideIcon> = {
-  LayoutDashboard, BarChart3, FolderKanban, CircleCheckBig, Filter, Building2,
+  LayoutDashboard, BarChart3, FolderKanban, CircleCheckBig, Clapperboard, Filter, Building2,
   FileText, CircleDollarSign, Wallet, Plug, Zap, FileBarChart, Users, Settings, Link2,
 };
 
