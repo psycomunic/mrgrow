@@ -50,6 +50,22 @@ export async function enviarEmail(
   }
 }
 
+const SITE_PRODUCAO = "https://mrgrowagencia.com.br";
+const LOGO_EMAIL_URL =
+  "https://dvtthklzmmtvcfhrbpwx.supabase.co/storage/v1/object/public/logos-clientes/mr-grow-email-logo.png";
+
+/**
+ * URL pública usada nos links de e-mail.
+ * Nunca retorna `localhost` em e-mails enviados a usuários externos.
+ */
+export function urlSiteEmail(): string {
+  const bruto = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
+  if (!bruto || /localhost|127\.0\.0\.1/i.test(bruto)) {
+    return SITE_PRODUCAO;
+  }
+  return bruto;
+}
+
 export function templateEmailMrGrow({
   titulo,
   corpo,
@@ -63,30 +79,37 @@ export function templateEmailMrGrow({
   botaoUrl?: string;
   rodape?: string;
 }) {
+  const urlSegura = botaoUrl
+    ? botaoUrl.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, SITE_PRODUCAO)
+    : undefined;
+
   return `<!doctype html>
 <html lang="pt-BR">
 <body style="margin:0;padding:32px 16px;background:#070a12;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f8fafc;">
-  <div style="max-width:520px;margin:0 auto;background:#0e1422;border:1px solid #1e293b;border-radius:16px;padding:32px;">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#38bdf8;">
-      MR GROW · PLATAFORMA
+  <div style="max-width:540px;margin:0 auto;background:#0e1422;border:1px solid #1e293b;border-radius:16px;padding:32px;">
+    <div style="margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid #1e293b;">
+      <img src="${LOGO_EMAIL_URL}" alt="MR Grow" width="148" style="display:block;height:auto;max-width:148px;border:0;" />
     </div>
-    <h1 style="margin:12px 0 16px;font-size:22px;line-height:1.25;color:#ffffff;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#5798ff;">
+      PLATAFORMA MR GROW
+    </div>
+    <h1 style="margin:10px 0 16px;font-size:22px;line-height:1.25;color:#ffffff;">
       ${titulo}
     </h1>
-    <div style="font-size:14px;line-height:1.6;color:#cbd5e1;">
+    <div style="font-size:14px;line-height:1.65;color:#cbd5e1;">
       ${corpo}
     </div>
     ${
-      botaoTexto && botaoUrl
+      botaoTexto && urlSegura
         ? `<div style="margin:28px 0 8px;">
-            <a href="${botaoUrl}" style="display:inline-block;background:#1668f5;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">
+            <a href="${urlSegura}" style="display:inline-block;background:#1668f5;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 26px;border-radius:10px;">
               ${botaoTexto}
             </a>
           </div>`
         : ""
     }
-    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #1e293b;font-size:12px;color:#64748b;">
-      ${rodape ?? "Enviado automaticamente pela plataforma MR Grow · mrgrowagencia.com.br"}
+    <p style="margin:26px 0 0;padding-top:16px;border-top:1px solid #1e293b;font-size:12px;color:#64748b;">
+      ${rodape ?? 'Enviado automaticamente pela plataforma MR Grow · <a href="https://mrgrowagencia.com.br" style="color:#5798ff;text-decoration:none;">mrgrowagencia.com.br</a>'}
     </p>
   </div>
 </body>

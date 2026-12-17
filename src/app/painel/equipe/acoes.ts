@@ -5,7 +5,7 @@ import { registrarFalha } from "@/lib/dados";
 import { contextoDeAcao, falha, pertence, type Banco, type Resultado } from "@/lib/acoes";
 import { ROTULO_PAPEL, type Papel } from "@/lib/papeis";
 import { criarClienteAdmin } from "@/lib/supabase/servidor";
-import { enviarEmail, templateEmailMrGrow } from "@/lib/email";
+import { enviarEmail, templateEmailMrGrow, urlSiteEmail } from "@/lib/email";
 
 export type { Resultado };
 
@@ -185,10 +185,7 @@ async function enviarConvitePorEmail(
   papel: string,
 ): Promise<string | null> {
   try {
-    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(
-      /\/+$/,
-      "",
-    );
+    const site = urlSiteEmail();
     const linkCompleto = `${site}${destino}`;
     const rotuloPapel = ROTULO_PAPEL[papel as Papel] ?? papel;
 
@@ -436,7 +433,7 @@ export async function criarUsuario(
 
     /* Envia e-mail de boas-vindas com login e senha via Resend. */
     if (process.env.RESEND_API_KEY) {
-      const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(/\/+$/, "");
+      const site = urlSiteEmail();
       const rotuloPapel = ROTULO_PAPEL[papel as Papel] ?? papel;
       await enviarEmail({
         para: alvo,
@@ -485,7 +482,7 @@ export async function reenviarAcessoPorEmail(membroId: string): Promise<Resultad
       return { ok: false, demo: false, erro: "Não foi possível localizar o e-mail deste usuário." };
     }
 
-    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(/\/+$/, "");
+    const site = urlSiteEmail();
     const { data: linkData, error: errLink } = await admin.auth.admin.generateLink({
       type: "recovery",
       email,
