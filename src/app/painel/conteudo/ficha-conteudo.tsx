@@ -32,6 +32,7 @@ import {
   type StatusAprovacao,
 } from "@/lib/conteudo-dados";
 import { ChipsComOutro, SelecaoComOutro } from "@/components/ui/selecao-com-outro";
+import { SelecaoPessoa } from "@/components/ui/selecao-pessoa";
 import type { ClienteSimples, MembroEquipe } from "@/lib/conteudo";
 import { enviarMidiaConteudo, excluirConteudo, salvarConteudo } from "./acoes";
 
@@ -637,48 +638,30 @@ export function FichaConteudo({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Social Media</label>
-                  <select
-                    value={d.social_media_id ?? ""}
-                    onChange={(e) => set("social_media_id", e.target.value || null)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    <option value="">Não definido</option>
-                    {equipe.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoPessoa
+                    valor={d.social_media_id ?? ""}
+                    aoMudar={(v) => set("social_media_id", v || null)}
+                    pessoas={equipe}
+                    placeholder="Não definido"
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Editor de Vídeo</label>
-                  <select
-                    value={d.editor_id ?? ""}
-                    onChange={(e) => set("editor_id", e.target.value || null)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    <option value="">Não definido</option>
-                    {equipe.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoPessoa
+                    valor={d.editor_id ?? ""}
+                    aoMudar={(v) => set("editor_id", v || null)}
+                    pessoas={equipe}
+                    placeholder="Não definido"
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Designer</label>
-                  <select
-                    value={d.designer_id ?? ""}
-                    onChange={(e) => set("designer_id", e.target.value || null)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    <option value="">Não definido</option>
-                    {equipe.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoPessoa
+                    valor={d.designer_id ?? ""}
+                    aoMudar={(v) => set("designer_id", v || null)}
+                    pessoas={equipe}
+                    placeholder="Não definido"
+                  />
                 </div>
               </div>
 

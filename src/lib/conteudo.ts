@@ -164,7 +164,12 @@ const DEMO_CONTEUDOS: Conteudo[] = [
   },
 ];
 
-export type MembroEquipe = { id: string; nome: string; papel: string };
+export type MembroEquipe = {
+  id: string;
+  nome: string;
+  papel: string;
+  avatar_url?: string | null;
+};
 export type ClienteSimples = {
   id: string;
   nome: string;
@@ -209,7 +214,7 @@ export async function carregarCentralConteudo(): Promise<{
       .order("nome", { ascending: true }),
     db
       .from("membros_organizacao")
-      .select("usuario_id, papel, perfis(nome_completo)")
+      .select("usuario_id, papel, perfis(nome_completo, avatar_url)")
       .eq("organizacao_id", sessao.organizacaoId)
       .eq("ativo", true),
     db
@@ -234,13 +239,17 @@ export async function carregarCentralConteudo(): Promise<{
   const equipe: MembroEquipe[] = ((resEquipe.data ?? []) as unknown as {
     usuario_id: string;
     papel: string;
-    perfis: { nome_completo: string | null } | { nome_completo: string | null }[] | null;
+    perfis:
+      | { nome_completo: string | null; avatar_url: string | null }
+      | { nome_completo: string | null; avatar_url: string | null }[]
+      | null;
   }[]).map((m) => {
     const p = um(m.perfis);
     return {
       id: m.usuario_id,
       nome: p?.nome_completo ?? "Membro",
       papel: m.papel,
+      avatar_url: p?.avatar_url ?? null,
     };
   });
 
