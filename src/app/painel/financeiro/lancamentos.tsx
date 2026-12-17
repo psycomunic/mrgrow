@@ -16,6 +16,7 @@ import {
   Plus,
   Rows3,
   Scale,
+  Sparkles,
   Table2,
   Tag,
   TrendingDown,
@@ -52,6 +53,7 @@ import {
   RECORTE_PADRAO,
   type Recorte,
 } from "./filtros";
+import { ModalImportarExtrato } from "./importar-extrato";
 import { hoje } from "@/lib/tempo";
 import {
   criarLancamento,
@@ -156,6 +158,7 @@ export function Lancamentos({
      A planilha dele separa por rubrica, e é assim que ele lê o mês. */
   const [agrupado, setAgrupado] = useState(true);
   const [criando, setCriando] = useState(false);
+  const [importandoExtrato, setImportandoExtrato] = useState(false);
   /* O financeiro é uma tela longa, e o botão de lançar mora no meio dela.
      Quem está conferindo a tabela lá embaixo teria que voltar ao topo só
      para achá-lo. O flutuante entra quando o de cima sai de vista — nunca
@@ -741,6 +744,14 @@ export function Lancamentos({
               <CheckSquare className="size-3.5" />
               Recebimentos
             </Link>
+            <button
+              type="button"
+              onClick={() => setImportandoExtrato(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-mrg-400/35 bg-mrg-500/15 px-3.5 text-xs font-semibold text-acento-forte transition-all hover:border-mrg-300/60 hover:bg-mrg-500/25"
+            >
+              <Sparkles className="size-3.5" />
+              Importar Extrato / Foto
+            </button>
             <button
               type="button"
               onClick={() => setCriandoCategoria(true)}
@@ -1595,6 +1606,15 @@ export function Lancamentos({
           lancamento={baixando}
           aoFechar={() => setBaixando(null)}
           aoConfirmar={() => baixar(baixando)}
+        />
+      )}
+
+      {importandoExtrato && (
+        <ModalImportarExtrato
+          clientes={clientes}
+          categorias={categorias}
+          aoFechar={() => setImportandoExtrato(false)}
+          aoImportar={(novos) => setLancamentos((x) => [...novos, ...x])}
         />
       )}
 

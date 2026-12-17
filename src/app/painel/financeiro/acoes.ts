@@ -246,3 +246,58 @@ export async function criarCategoriaFinanceira(dados: {
     return falha("criarCategoriaFinanceira", e, "Não foi possível criar a categoria.");
   }
 }
+
+export type ResultadoImportacaoLote = Resultado & {
+  quantidade?: number;
+  ids?: string[];
+};
+
+/** Importa múltiplos lançamentos revisados de um extrato/foto/PDF em uma única operação. */
+export async function importarLancamentosEmLote(
+  itens: DadosLancamento[],
+): Promise<ResultadoImportacaoLote> {
+  if (!itens.length) {
+    return { ok: false, demo: false, erro: "Selecione ao menos um lançamento para importar." };
+  }
+  if (itens.length > 200) {
+    return { ok: false, demo: false, erro: "Máximo de 200 lançamentos por importação." };
+  }
+
+  for (let i = 0; i < itens.length; i++) {
+    const err = validar(itens[i]);
+    if (err) {
+      return { ok: false, demo: false, erro: `Linha ${i + 1}: ${err}` };
+    }
+  }
+
+  const ctx = await contextoDeAcao("financeiro", "criar");
+  if (ctx.estado === "demo") {
+    return { ok: true, demo: true, quantidade: itens.length, ids: itens.map((_, i) => `demo-${Date.now()}-${i}`) };
+  }
+  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
+
+  try {
+    const linhas = itens.map((d) => ({
+      organizacao_id: ctx.sessao.organizacaoId,
+      ...paraBanco(d),
+    }));
+
+    const { data, error } = await ctx.db
+      .from("lancamentos")
+      .insert(linhas)
+      .select("id");
+
+    if (error) {
+      return falha("importarLancamentosEmLote", error, "Não foi possível salvar os lançamentos importados.");
+    }
+
+    revalidatePath("/painel/financeiro");
+    revalidatePath("/painel/recebimentos");
+    revalidatePath("/painel");
+
+    const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+    return { ok: true, demo: false, quantidade: ids.length, ids };
+  } catch (e) {
+    return falha("importarLancamentosEmLote", e, "Não foi possível salvar os lançamentos importados.");
+  }
+}
