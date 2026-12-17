@@ -111,6 +111,74 @@ function AvatarCliente({
   );
 }
 
+function obterMiniatura(card: Conteudo): { url: string; tipo: "imagem" | "video" } | null {
+  if (card.capa_url) return { url: card.capa_url, tipo: "imagem" };
+  if (card.midia_url && card.midia_tipo !== "video") {
+    return { url: card.midia_url, tipo: "imagem" };
+  }
+  if (card.laminas && card.laminas.length > 0 && card.laminas[0]) {
+    return { url: card.laminas[0], tipo: "imagem" };
+  }
+  if (card.midia_url && card.midia_tipo === "video") {
+    return { url: card.midia_url, tipo: "video" };
+  }
+  return null;
+}
+
+function MiniaturaPost({
+  card,
+  altura = "h-32",
+}: {
+  card: Conteudo;
+  altura?: string;
+}) {
+  const mini = obterMiniatura(card);
+  if (!mini) return null;
+
+  const badgeAprovacao =
+    card.status_aprovacao === "aprovado"
+      ? { texto: "✔ Aprovado", cls: "border-emerald-400/40 bg-emerald-500/85 text-white" }
+      : card.status_aprovacao === "aguardando"
+        ? { texto: "⏳ P/ aprovação", cls: "border-amber-400/40 bg-amber-500/85 text-black" }
+        : card.status_aprovacao === "ajustes"
+          ? { texto: "✎ Ajustes", cls: "border-rose-400/40 bg-rose-500/85 text-white" }
+          : null;
+
+  return (
+    <div className={`relative mb-2.5 w-full overflow-hidden rounded-lg bg-nevoa ${altura}`}>
+      {mini.tipo === "video" ? (
+        <video
+          src={mini.url}
+          muted
+          playsInline
+          preload="metadata"
+          className="size-full object-cover"
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={mini.url}
+          alt={card.titulo}
+          loading="lazy"
+          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      )}
+      {badgeAprovacao && (
+        <span
+          className={`absolute top-1.5 right-1.5 rounded-full border px-2 py-0.5 text-[9.5px] font-bold shadow-md backdrop-blur-md ${badgeAprovacao.cls}`}
+        >
+          {badgeAprovacao.texto}
+        </span>
+      )}
+      {card.laminas.length > 1 && (
+        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-sm">
+          1/{card.laminas.length}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function estiloFormato(formato: string) {
   switch (formato) {
     case "reels":
@@ -791,6 +859,7 @@ export function CentralConteudo({
                           className="group flex flex-col justify-between rounded-xl border border-borda/80 bg-concha/70 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-mrg-400/50 hover:bg-nevoa/70"
                         >
                           <div>
+                            <MiniaturaPost card={card} altura="h-36" />
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${est.cor}`}
@@ -892,18 +961,9 @@ export function CentralConteudo({
                         draggable
                         onDragStart={() => setArrastandoId(card.id)}
                         onClick={() => setAbertoId(card.id)}
-                        className="cursor-pointer rounded-xl border border-borda/80 bg-concha/85 p-3 shadow-xs transition-all hover:-translate-y-0.5 hover:border-mrg-400/50"
+                        className="group cursor-pointer rounded-xl border border-borda/80 bg-concha/85 p-3 shadow-xs transition-all hover:-translate-y-0.5 hover:border-mrg-400/50"
                       >
-                        {card.capa_url && (
-                          <div className="mb-2.5 h-28 w-full overflow-hidden rounded-lg bg-nevoa">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={card.capa_url}
-                              alt=""
-                              className="size-full object-cover"
-                            />
-                          </div>
-                        )}
+                        <MiniaturaPost card={card} altura="h-32" />
 
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-1.5">
@@ -1192,32 +1252,45 @@ export function CentralConteudo({
           </div>
 
           <div className="grid grid-cols-3 gap-1">
-            {filtrados.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setAbertoId(item.id)}
-                className="group relative aspect-[4/5] overflow-hidden rounded bg-concha text-left"
-              >
-                {item.capa_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.capa_url}
-                    alt={item.titulo}
-                    className="size-full object-cover transition-transform group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex size-full flex-col justify-between p-2">
-                    <span className="text-[9px] font-bold uppercase text-cinza">
-                      {item.formato}
-                    </span>
-                    <span className="line-clamp-3 text-[10px] font-semibold leading-tight text-tinta">
-                      {item.titulo}
-                    </span>
-                  </div>
-                )}
-              </button>
-            ))}
+            {filtrados.map((item) => {
+              const mini = obterMiniatura(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAbertoId(item.id)}
+                  className="group relative aspect-[4/5] overflow-hidden rounded bg-concha text-left"
+                >
+                  {mini ? (
+                    mini.tipo === "video" ? (
+                      <video
+                        src={mini.url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={mini.url}
+                        alt={item.titulo}
+                        className="size-full object-cover transition-transform group-hover:scale-105"
+                      />
+                    )
+                  ) : (
+                    <div className="flex size-full flex-col justify-between p-2">
+                      <span className="text-[9px] font-bold uppercase text-cinza">
+                        {item.formato}
+                      </span>
+                      <span className="line-clamp-3 text-[10px] font-semibold leading-tight text-tinta">
+                        {item.titulo}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1239,13 +1312,27 @@ export function CentralConteudo({
             <tbody className="divide-y divide-borda">
               {filtrados.map((item) => {
                 const et = ETAPAS_CONTEUDO.find((e) => e.id === item.etapa);
+                const mini = obterMiniatura(item);
                 return (
                   <tr
                     key={item.id}
                     onClick={() => setAbertoId(item.id)}
                     className="cursor-pointer hover:bg-concha"
                   >
-                    <td className="px-4 py-3 font-semibold text-tinta">{item.titulo}</td>
+                    <td className="px-4 py-2.5 font-semibold text-tinta">
+                      <div className="flex items-center gap-2.5">
+                        {mini && mini.tipo === "imagem" && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={mini.url}
+                            alt=""
+                            loading="lazy"
+                            className="size-9 shrink-0 rounded-lg border border-borda object-cover"
+                          />
+                        )}
+                        <span className="truncate">{item.titulo}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-cinza">{item.cliente_nome ?? "—"}</td>
                     <td className="px-4 py-3 uppercase text-cinza">{item.formato}</td>
                     <td className="px-4 py-3">

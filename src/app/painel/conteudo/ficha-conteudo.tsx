@@ -106,7 +106,12 @@ export function FichaConteudo({
       if (alvo === "capa") {
         set("capa_url", res.url);
       } else {
-        setD((prev) => ({ ...prev, midia_url: res.url, midia_tipo: res.tipo }));
+        setD((prev) => ({
+          ...prev,
+          midia_url: res.url,
+          midia_tipo: res.tipo,
+          capa_url: prev.capa_url || (res.tipo === "imagem" ? res.url : prev.capa_url),
+        }));
       }
       toast.success(alvo === "capa" ? "Capa enviada!" : "Mídia enviada!");
     } finally {
