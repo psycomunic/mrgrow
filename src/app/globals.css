@@ -428,3 +428,28 @@ body {
     inset 0 1px 0 0 rgb(255 255 255 / 0.95),
     0 12px 30px -18px rgb(15 23 42 / 0.14);
 }
+
+/* ── Barra de rolagem horizontal azul destacada (Clientes & Kanban) ── */
+
+.scroll-azul {
+  scrollbar-width: thin;
+  scrollbar-color: #1668f5 rgb(255 255 255 / 0.07);
+}
+.scroll-azul::-webkit-scrollbar {
+  height: 9px;
+}
+.scroll-azul::-webkit-scrollbar-track {
+  background: rgb(255 255 255 / 0.06);
+  border-radius: 999px;
+}
+.scroll-azul::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #1668f5 0%, #5798ff 100%);
+  border-radius: 999px;
+  border: 1px solid rgb(141 189 255 / 0.35);
+}
+.scroll-azul::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #2b7aff 0%, #8dbdff 100%);
+}
+[data-tema="claro"] .tema-painel .scroll-azul::-webkit-scrollbar-track {
+  background: rgb(15 23 42 / 0.08);
+}

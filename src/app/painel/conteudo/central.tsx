@@ -253,16 +253,22 @@ export function CentralConteudo({
   const [expandidosCliente, setExpandidosCliente] = useState<Record<string, boolean>>({});
   const [expandidosColuna, setExpandidosColuna] = useState<Record<string, boolean>>({});
 
-  // Navegação lateral suave do Kanban com setas flutuantes
+  // Navegação lateral suave do Kanban com setas flutuantes + barra azul sincronizada no topo
   const kanbanRef = useRef<HTMLDivElement>(null);
+  const kanbanTopoScrollRef = useRef<HTMLDivElement>(null);
+  const [larguraKanban, setLarguraKanban] = useState(2700);
   const [podeRolarEsq, setPodeRolarEsq] = useState(false);
   const [podeRolarDir, setPodeRolarDir] = useState(true);
 
   const atualizarSetasKanban = useCallback(() => {
     const el = kanbanRef.current;
     if (!el) return;
+    setLarguraKanban(el.scrollWidth);
     setPodeRolarEsq(el.scrollLeft > 8);
     setPodeRolarDir(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+    if (kanbanTopoScrollRef.current && Math.abs(kanbanTopoScrollRef.current.scrollLeft - el.scrollLeft) > 2) {
+      kanbanTopoScrollRef.current.scrollLeft = el.scrollLeft;
+    }
   }, []);
 
   useEffect(() => {
@@ -659,7 +665,7 @@ export function CentralConteudo({
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="scroll-azul flex items-center gap-2 overflow-x-auto pb-2.5">
             <button
               type="button"
               onClick={() => setClienteFiltro("todos")}
@@ -976,10 +982,43 @@ export function CentralConteudo({
             </button>
           )}
 
+          {/* Barra de rolagem azul sincronizada no topo do Kanban para fácil acesso */}
+          <div className="mb-2.5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => rolarKanban(-1)}
+              disabled={!podeRolarEsq}
+              aria-label="Rolar esquerda"
+              className="grid size-7 shrink-0 place-items-center rounded-lg border border-mrg-400/40 bg-mrg-500/15 text-acento-forte transition-colors hover:bg-mrg-500 hover:text-white disabled:opacity-30"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <div
+              ref={kanbanTopoScrollRef}
+              onScroll={(e) => {
+                if (kanbanRef.current) {
+                  kanbanRef.current.scrollLeft = e.currentTarget.scrollLeft;
+                }
+              }}
+              className="scroll-azul flex-1 overflow-x-auto py-1"
+            >
+              <div style={{ width: larguraKanban, height: 1 }} />
+            </div>
+            <button
+              type="button"
+              onClick={() => rolarKanban(1)}
+              disabled={!podeRolarDir}
+              aria-label="Rolar direita"
+              className="grid size-7 shrink-0 place-items-center rounded-lg border border-mrg-400/40 bg-mrg-500/15 text-acento-forte transition-colors hover:bg-mrg-500 hover:text-white disabled:opacity-30"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+
           <div
             ref={kanbanRef}
             onScroll={atualizarSetasKanban}
-            className="flex gap-3.5 overflow-x-auto pb-4 scroll-smooth"
+            className="scroll-azul flex gap-3.5 overflow-x-auto pb-4 scroll-smooth"
           >
           {ETAPAS_CONTEUDO.map((etapa) => {
             const itens = filtrados.filter((c) => c.etapa === etapa.id);
