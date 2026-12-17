@@ -198,12 +198,12 @@ export function FichaConteudo({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-3 backdrop-blur-md sm:p-5"
       onClick={aoFechar}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-2xl flex-col border-l border-borda bg-concha shadow-2xl"
+        className="cartao-vidro flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl shadow-2xl"
       >
         {/* Cabeçalho */}
         <div className="flex items-start justify-between gap-3 border-b border-borda px-6 py-4">
@@ -211,7 +211,7 @@ export function FichaConteudo({
             <input
               value={d.titulo}
               onChange={(e) => set("titulo", e.target.value)}
-              className="w-full bg-transparent font-display text-lg font-extrabold text-tinta outline-none focus:underline"
+              className="w-full bg-transparent font-display text-xl font-extrabold text-tinta outline-none focus:underline"
               placeholder="Título da peça de conteúdo..."
             />
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-cinza">
@@ -242,7 +242,7 @@ export function FichaConteudo({
         </div>
 
         {/* Abas da Ficha */}
-        <div className="flex gap-1 border-b border-borda bg-superficie px-6 py-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-borda bg-concha/60 px-6 py-2.5">
           {(
             [
               { id: "producao", rotulo: "Roteiro & Pauta", icone: <FileText className="size-3.5" /> },
@@ -255,10 +255,10 @@ export function FichaConteudo({
               key={item.id}
               type="button"
               onClick={() => setAba(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 aba === item.id
-                  ? "bg-tinta text-concha"
-                  : "text-cinza hover:bg-concha hover:text-tinta"
+                  ? "bg-gradient-to-r from-mrg-500/25 to-mrg-500/10 text-acento-forte ring-1 ring-inset ring-mrg-400/35"
+                  : "text-cinza hover:bg-nevoa hover:text-tinta"
               }`}
             >
               {item.icone}
@@ -270,37 +270,131 @@ export function FichaConteudo({
         {/* Corpo com scroll */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {aba === "producao" && (
-            <>
-              <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Coluna principal (esquerda): Roteiro, Gancho, Templates e Links */}
+              <div className="space-y-4 lg:col-span-7">
                 <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Cliente</label>
-                  <select
-                    value={d.cliente_id ?? ""}
-                    onChange={(e) => set("cliente_id", e.target.value || null)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    <option value="">Sem cliente</option>
-                    {clientes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-semibold text-cinza">
+                    Gancho (Hook dos primeiros 3 segundos / Capa)
+                  </label>
+                  <input
+                    value={d.gancho ?? ""}
+                    onChange={(e) => set("gancho", e.target.value || null)}
+                    placeholder="Frase forte que segura a atenção..."
+                    className="mt-1 w-full rounded-xl border border-borda bg-superficie px-3.5 py-2.5 text-sm font-medium text-tinta"
+                  />
                 </div>
+
                 <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Etapa no Pipeline</label>
-                  <select
-                    value={d.etapa}
-                    onChange={(e) => set("etapa", e.target.value as EtapaConteudo)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    {ETAPAS_CONTEUDO.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.rotulo}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-semibold text-cinza">
+                    Roteiro / Como fazer (cenas, falas, texto na tela, B-roll)
+                  </label>
+                  <textarea
+                    rows={13}
+                    value={d.roteiro ?? ""}
+                    onChange={(e) => set("roteiro", e.target.value || null)}
+                    placeholder="Descreva cenas, falas, enquadramento e instruções para gravação e edição..."
+                    className="mt-1 w-full rounded-xl border border-borda bg-superficie px-3.5 py-2.5 text-sm leading-relaxed text-tinta"
+                  />
                 </div>
+
+                {/* Templates de roteiro 1-clique */}
+                <div className="rounded-xl border border-borda bg-superficie/70 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-tinta">
+                      <Sparkles className="size-3.5 text-amber-500" />
+                      Templates de roteiro (1 clique)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TEMPLATES_ROTEIRO.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => aplicarTemplate(t.id)}
+                          className="rounded-lg border border-borda bg-concha px-2.5 py-1 text-[11px] font-medium text-cinza hover:border-mrg-400/50 hover:text-tinta"
+                        >
+                          {t.nome}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-cinza">
+                      Áudio / Trend de referência
+                    </label>
+                    <input
+                      value={d.audio_referencia ?? ""}
+                      onChange={(e) => set("audio_referencia", e.target.value || null)}
+                      placeholder="Link do áudio ou nome da trend"
+                      className="mt-1 w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[11px] font-semibold text-cinza">
+                        Pasta de brutos (Google Drive)
+                      </label>
+                      {d.link_brutos && (
+                        <a
+                          href={d.link_brutos}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-acento-forte hover:underline"
+                        >
+                          Abrir
+                          <ExternalLink className="size-3" />
+                        </a>
+                      )}
+                    </div>
+                    <input
+                      value={d.link_brutos ?? ""}
+                      onChange={(e) => set("link_brutos", e.target.value || null)}
+                      placeholder="https://drive.google.com/..."
+                      className="mt-1 w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Coluna lateral (direita): Metadados, Canais, Pilar e Referências */}
+              <div className="space-y-4 rounded-xl border border-borda/70 bg-concha/45 p-4 lg:col-span-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-cinza">Cliente</label>
+                    <select
+                      value={d.cliente_id ?? ""}
+                      onChange={(e) => set("cliente_id", e.target.value || null)}
+                      className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                    >
+                      <option value="">Sem cliente (MR Grow)</option>
+                      {clientes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-cinza">
+                      Etapa no Pipeline
+                    </label>
+                    <select
+                      value={d.etapa}
+                      onChange={(e) => set("etapa", e.target.value as EtapaConteudo)}
+                      className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                    >
+                      {ETAPAS_CONTEUDO.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.rotulo}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Formato</label>
                   <SelecaoComOutro
@@ -312,118 +406,77 @@ export function FichaConteudo({
                     rotuloAdicionar="+ Adicionar outro formato…"
                   />
                 </div>
-              </div>
 
-              {/* Onde postar (Canais) */}
-              <div>
-                <label className="block text-[11px] font-semibold text-cinza">
-                  Onde postar (canais de destino)
-                </label>
-                <ChipsComOutro
-                  chaveStorage="conteudo_canais"
-                  selecionados={d.canais}
-                  aoMudar={(novos) => set("canais", novos)}
-                  opcoes={CANAIS_CONTEUDO.map((c) => ({ valor: c.id, rotulo: c.rotulo }))}
-                  placeholder="Novo canal…"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
+                {/* Onde postar (Canais) */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Pilar editorial</label>
-                  <SelecaoComOutro
-                    chaveStorage="conteudo_pilar"
-                    valor={d.pilar}
-                    aoMudar={(v) => set("pilar", v)}
-                    opcoes={PILARES_CONTEUDO.map((p) => ({ valor: p.id, rotulo: p.rotulo }))}
-                    placeholderOutro="Ex.: Storytelling, Institucional…"
-                    rotuloAdicionar="+ Adicionar outro pilar…"
+                  <label className="block text-[11px] font-semibold text-cinza">
+                    Onde postar (canais de destino)
+                  </label>
+                  <ChipsComOutro
+                    chaveStorage="conteudo_canais"
+                    selecionados={d.canais}
+                    aoMudar={(novos) => set("canais", novos)}
+                    opcoes={CANAIS_CONTEUDO.map((c) => ({ valor: c.id, rotulo: c.rotulo }))}
+                    placeholder="Novo canal…"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Objetivo da peça</label>
-                  <SelecaoComOutro
-                    chaveStorage="conteudo_objetivo"
-                    valor={d.objetivo ?? ""}
-                    aoMudar={(v) => set("objetivo", v || null)}
-                    opcoes={[
-                      { valor: "", rotulo: "Selecione um objetivo" },
-                      ...OBJETIVOS_CONTEUDO.map((o) => ({ valor: o.id, rotulo: o.rotulo })),
-                    ]}
-                    placeholderOutro="Ex.: Leads qualificados, Retenção…"
-                    rotuloAdicionar="+ Adicionar outro objetivo…"
-                  />
-                </div>
-              </div>
 
-              {/* Templates de roteiro 1-clique */}
-              <div className="rounded-xl border border-borda bg-superficie p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-tinta">
-                    <Sparkles className="size-3.5 text-amber-500" />
-                    Templates de roteiro (1 clique)
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TEMPLATES_ROTEIRO.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => aplicarTemplate(t.id)}
-                        className="rounded-md border border-borda bg-concha px-2 py-1 text-[11px] font-medium text-cinza hover:border-tinta hover:text-tinta"
-                      >
-                        {t.nome}
-                      </button>
-                    ))}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-cinza">
+                      Pilar editorial
+                    </label>
+                    <SelecaoComOutro
+                      chaveStorage="conteudo_pilar"
+                      valor={d.pilar}
+                      aoMudar={(v) => set("pilar", v)}
+                      opcoes={PILARES_CONTEUDO.map((p) => ({ valor: p.id, rotulo: p.rotulo }))}
+                      placeholderOutro="Ex.: Storytelling, Institucional…"
+                      rotuloAdicionar="+ Adicionar outro pilar…"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-cinza">
+                      Objetivo da peça
+                    </label>
+                    <SelecaoComOutro
+                      chaveStorage="conteudo_objetivo"
+                      valor={d.objetivo ?? ""}
+                      aoMudar={(v) => set("objetivo", v || null)}
+                      opcoes={[
+                        { valor: "", rotulo: "Selecione um objetivo" },
+                        ...OBJETIVOS_CONTEUDO.map((o) => ({ valor: o.id, rotulo: o.rotulo })),
+                      ]}
+                      placeholderOutro="Ex.: Leads qualificados, Retenção…"
+                      rotuloAdicionar="+ Adicionar outro objetivo…"
+                    />
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-cinza">
-                  Gancho (Hook dos primeiros 3 segundos / Capa)
-                </label>
-                <input
-                  value={d.gancho ?? ""}
-                  onChange={(e) => set("gancho", e.target.value || null)}
-                  placeholder="Frase forte que segura a atenção..."
-                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-sm font-medium text-tinta"
-                />
+                {d.referencias.length > 0 && (
+                  <div className="border-t border-borda/60 pt-3">
+                    <span className="block text-[11px] font-semibold text-cinza">
+                      Anexos & Referências ({d.referencias.length})
+                    </span>
+                    <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                      {d.referencias.map((ref, idx) => (
+                        <li key={`${ref.url}-${idx}`}>
+                          <a
+                            href={ref.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-borda/70 bg-superficie/70 px-2.5 py-1.5 text-[11px] text-grafite transition-colors hover:border-mrg-400/45 hover:text-acento-forte"
+                          >
+                            <span className="truncate">{ref.titulo || ref.url}</span>
+                            <ExternalLink className="size-3 shrink-0" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-cinza">
-                  Roteiro / Como fazer (cenas, falas, texto na tela, B-roll)
-                </label>
-                <textarea
-                  rows={7}
-                  value={d.roteiro ?? ""}
-                  onChange={(e) => set("roteiro", e.target.value || null)}
-                  placeholder="Descreva cenas, falas, enquadramento e instruções para gravação e edição..."
-                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs leading-relaxed text-tinta"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Áudio / Trend de referência</label>
-                  <input
-                    value={d.audio_referencia ?? ""}
-                    onChange={(e) => set("audio_referencia", e.target.value || null)}
-                    placeholder="Link do áudio ou nome da trend"
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-cinza">Pasta de brutos (Google Drive)</label>
-                  <input
-                    value={d.link_brutos ?? ""}
-                    onChange={(e) => set("link_brutos", e.target.value || null)}
-                    placeholder="https://drive.google.com/..."
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
-                  />
-                </div>
-              </div>
-            </>
+            </div>
           )}
 
           {aba === "legenda" && (
