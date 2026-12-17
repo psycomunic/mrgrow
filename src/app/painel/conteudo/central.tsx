@@ -256,6 +256,7 @@ export function CentralConteudo({
   // Navegação lateral suave do Kanban com setas flutuantes + barra azul sincronizada no topo
   const kanbanRef = useRef<HTMLDivElement>(null);
   const kanbanTopoScrollRef = useRef<HTMLDivElement>(null);
+  const sincronizandoScroll = useRef<"topo" | "corpo" | null>(null);
   const [larguraKanban, setLarguraKanban] = useState(2700);
   const [podeRolarEsq, setPodeRolarEsq] = useState(false);
   const [podeRolarDir, setPodeRolarDir] = useState(true);
@@ -266,8 +267,13 @@ export function CentralConteudo({
     setLarguraKanban(el.scrollWidth);
     setPodeRolarEsq(el.scrollLeft > 8);
     setPodeRolarDir(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
-    if (kanbanTopoScrollRef.current && Math.abs(kanbanTopoScrollRef.current.scrollLeft - el.scrollLeft) > 2) {
+    if (sincronizandoScroll.current === "topo") return;
+    if (kanbanTopoScrollRef.current) {
+      sincronizandoScroll.current = "corpo";
       kanbanTopoScrollRef.current.scrollLeft = el.scrollLeft;
+      requestAnimationFrame(() => {
+        if (sincronizandoScroll.current === "corpo") sincronizandoScroll.current = null;
+      });
     }
   }, []);
 
@@ -996,8 +1002,17 @@ export function CentralConteudo({
             <div
               ref={kanbanTopoScrollRef}
               onScroll={(e) => {
-                if (kanbanRef.current) {
-                  kanbanRef.current.scrollLeft = e.currentTarget.scrollLeft;
+                if (sincronizandoScroll.current === "corpo") return;
+                const alvo = kanbanRef.current;
+                if (alvo) {
+                  sincronizandoScroll.current = "topo";
+                  const x = e.currentTarget.scrollLeft;
+                  alvo.scrollLeft = x;
+                  setPodeRolarEsq(x > 8);
+                  setPodeRolarDir(x + alvo.clientWidth < alvo.scrollWidth - 8);
+                  requestAnimationFrame(() => {
+                    if (sincronizandoScroll.current === "topo") sincronizandoScroll.current = null;
+                  });
                 }
               }}
               className="scroll-azul flex-1 overflow-x-auto py-1"
@@ -1018,7 +1033,7 @@ export function CentralConteudo({
           <div
             ref={kanbanRef}
             onScroll={atualizarSetasKanban}
-            className="scroll-azul flex gap-3.5 overflow-x-auto pb-4 scroll-smooth"
+            className="scroll-azul flex gap-3.5 overflow-x-auto pb-4"
           >
           {ETAPAS_CONTEUDO.map((etapa) => {
             const itens = filtrados.filter((c) => c.etapa === etapa.id);
