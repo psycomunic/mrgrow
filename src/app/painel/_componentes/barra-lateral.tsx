@@ -45,7 +45,7 @@ export function BarraLateral({
         {/* Cabeçalho com marca livre e sem sobreposição */}
         <div
           className={cn(
-            "relative flex h-[4.5rem] shrink-0 items-center border-b border-white/[0.06]",
+            "relative flex h-[4.5rem] shrink-0 items-center border-b border-borda-fraca",
             compacto ? "justify-center px-2" : "px-4",
           )}
         >
@@ -104,7 +104,7 @@ export function BarraLateral({
                 {compacto ? (
                   <div
                     aria-hidden
-                    className="mx-auto mb-2.5 h-px w-6 rounded-full bg-white/10"
+                    className="mx-auto mb-2.5 h-px w-6 rounded-full bg-borda"
                   />
                 ) : (
                   <p className="px-3 pb-1.5 text-[10px] font-bold tracking-[0.16em] text-cinza-claro/85 uppercase">
@@ -129,8 +129,8 @@ export function BarraLateral({
                               ? "mx-auto size-10 justify-center p-0"
                               : "gap-3 px-3 py-2",
                             estaAtivo
-                              ? "bg-gradient-to-r from-mrg-500/28 via-mrg-500/16 to-mrg-400/5 font-semibold text-acento-forte ring-1 ring-inset ring-mrg-400/35 shadow-[0_6px_20px_-8px_rgba(22,104,245,0.65)]"
-                              : "font-medium text-grafite hover:bg-white/[0.06] hover:text-tinta",
+                              ? "bg-gradient-to-r from-mrg-500/22 via-mrg-500/14 to-mrg-400/5 font-semibold text-acento-forte ring-1 ring-inset ring-mrg-400/40 shadow-[0_6px_20px_-8px_rgba(22,104,245,0.45)]"
+                              : "font-medium text-grafite hover:bg-nevoa hover:text-tinta",
                           )}
                         >
                           {estaAtivo && !compacto && (
@@ -162,7 +162,7 @@ export function BarraLateral({
         {/* Rodapé (Configurações + Perfil) */}
         <div
           className={cn(
-            "shrink-0 border-t border-white/[0.07]",
+            "shrink-0 border-t border-borda-fraca",
             compacto ? "space-y-2 p-2" : "space-y-2 p-3",
           )}
         >
@@ -180,8 +180,8 @@ export function BarraLateral({
                   "group flex items-center rounded-xl text-[13.5px] transition-all duration-200 foco-anel",
                   compacto ? "mx-auto size-10 justify-center p-0" : "gap-3 px-3 py-2",
                   estaAtivo
-                    ? "bg-gradient-to-r from-mrg-500/28 via-mrg-500/16 to-mrg-400/5 font-semibold text-acento-forte ring-1 ring-inset ring-mrg-400/35"
-                    : "font-medium text-grafite hover:bg-white/[0.06] hover:text-tinta",
+                    ? "bg-gradient-to-r from-mrg-500/22 via-mrg-500/14 to-mrg-400/5 font-semibold text-acento-forte ring-1 ring-inset ring-mrg-400/40"
+                    : "font-medium text-grafite hover:bg-nevoa hover:text-tinta",
                 )}
               >
                 <Icone
@@ -198,7 +198,7 @@ export function BarraLateral({
 
           <div
             className={cn(
-              "flex items-center rounded-xl border border-white/[0.08] bg-white/[0.04] backdrop-blur-md transition-colors hover:border-white/[0.14]",
+              "flex items-center rounded-xl border border-borda bg-nevoa/60 backdrop-blur-md transition-colors hover:border-borda-forte",
               compacto ? "flex-col gap-1.5 py-2" : "gap-2.5 px-2.5 py-2",
             )}
           >

@@ -141,63 +141,57 @@
   --superficie: var(--color-carta);
   --borda: var(--color-borda);
 
-  /* A ordem dos degraus se inverte em relação ao escuro. Lá a superfície
-     sobe de tom conforme se aproxima do olho; aqui ela clareia: o fundo
-     da janela é o cinza mais fechado, a concha do app é branca, e as
-     caixas embutidas nela — colunas do funil, campos, trilhos — voltam a
-     escurecer um pouco para se distinguirem do branco.
-
-     Na primeira tentativa a névoa ficou mais clara que a concha e as
-     colunas do funil sumiram dentro dela. */
-  --color-papel: #eef1f6;
-  --color-concha: #ffffff;
+  /* Degraus reais de contraste no tema claro:
+     - papel (#dde5f0): fundo cinza-azulado frio atrás da barra lateral e da concha
+     - concha (#f2f5fa): área de trabalho pérola suave (para os cartões brancos saltarem!)
+     - carta (#ffffff): cartões brancos elevados com borda nítida
+     - nevoa (#e6ecf5): campos, abas, pills e cabeçalhos de tabela bem definidos */
+  --color-papel: #dde5f0;
+  --color-concha: #f2f5fa;
   --color-carta: #ffffff;
-  --color-nevoa: #f4f7fa;
-  --color-nevoa-2: #e8eef5;
+  --color-nevoa: #e6ecf5;
+  --color-nevoa-2: #d6e0ee;
 
-  --color-chip-azul:   #e8f1fe;
-  --color-chip-menta:  #e4f6ef;
-  --color-chip-rosa:   #fdedef;
-  --color-chip-pessego:#fdf3e7;
+  --color-chip-azul:   #dbeafe;
+  --color-chip-menta:  #d1fae5;
+  --color-chip-rosa:   #ffe4e6;
+  --color-chip-pessego:#fef3c7;
 
-  /* Fio de cabelo, e frio. A primeira tentativa usava um cinza mais
-     fechado e a tela virava uma grade de linhas, em vez de cartões. */
-  --color-borda: #e8edf4;
-  --color-borda-fraca: #f1f5f9;
-  --color-borda-forte: #d6dee8;
+  /* Bordas nítidas (slate-300 / slate-400) para separar cartões e campos com clareza */
+  --color-borda: #cbd5e1;
+  --color-borda-fraca: #dbe3ee;
+  --color-borda-forte: #94a3b8;
 
-  --color-tinta: #0f172a;
-  --color-grafite: #475569;
-  --color-cinza: #6b7684;
-  --color-cinza-claro: #98a2b3;
+  /* Tipografia e ícones de alto contraste (WCAG AA+) */
+  --color-tinta: #090e1a;
+  --color-grafite: #1e293b;
+  --color-cinza: #475569;
+  --color-cinza-claro: #64748b;
 
-  /* Escurecidos: os tons do escuro foram clareados para ler sobre preto
-     e, sobre branco, ficam fracos demais. */
-  --color-sucesso: #067a55;
+  /* Semânticos ricos e profundos para leitura cristalina sobre claro */
+  --color-sucesso: #047857;
   --color-alerta: #b45309;
-  --color-perigo: #d92d3f;
-  --color-info: #1668f5;
+  --color-perigo: #be123c;
+  --color-info: #1658e0;
 
-  --color-acento: #0b4fd1;
+  --color-acento: #1658e0;
   --color-acento-forte: #0b3fa6;
 
-  /* Aqui o azul claríssimo é o certo: o texto por cima é escuro. */
-  --color-selecao: #eef5ff;
+  --color-selecao: #dbeafe;
 
-  --color-grafico-1: #1668f5;
-  --color-grafico-2: #067a55;
-  --color-grafico-3: #7c3aed;
+  --color-grafico-1: #1658e0;
+  --color-grafico-2: #047857;
+  --color-grafico-3: #6d28d9;
   --color-grafico-4: #b45309;
-  --color-grafico-5: #d92d3f;
-  --color-grafico-6: #0891b2;
+  --color-grafico-5: #be123c;
+  --color-grafico-6: #0369a1;
 
-  --color-grade: #edf1f6;
+  --color-grade: #dbe3ee;
   --color-dica-fundo: #ffffff;
 
-  /* Sombra curta e fria no lugar do fio de luz: sobre branco, o `inset`
-     claro do tema escuro não aparece, e quem dá relevo é a sombra. */
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / .04), 0 1px 1px 0 rgb(15 23 42 / .03);
-  --shadow-concha: 0 1px 3px 0 rgb(15 23 42 / .05), 0 20px 48px -28px rgb(15 23 42 / .16);
+  /* Elevação real com sombra fria definida */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / .06), 0 6px 18px -10px rgb(15 23 42 / .12);
+  --shadow-concha: 0 1px 3px 0 rgb(15 23 42 / .08), 0 22px 48px -24px rgb(15 23 42 / .20);
 }
 
 /* ── Base ───────────────────────────────────────────────────── */
@@ -310,16 +304,15 @@ body {
 
 [data-tema="claro"] .tema-painel .sidebar-vidro {
   background:
-    radial-gradient(120% 55% at 0% 0%, rgb(22 104 245 / 0.10), transparent 60%),
-    radial-gradient(90% 45% at 100% 100%, rgb(87 152 255 / 0.08), transparent 60%),
-    linear-gradient(180deg, rgb(255 255 255 / 0.82) 0%, rgb(244 247 252 / 0.78) 100%);
+    radial-gradient(120% 55% at 0% 0%, rgb(22 104 245 / 0.12), transparent 60%),
+    radial-gradient(90% 45% at 100% 100%, rgb(22 104 245 / 0.06), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(244 247 252 / 0.90) 100%);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(15 23 42 / 0.13);
   box-shadow:
     inset 0 1px 0 0 rgb(255 255 255 / 0.95),
-    0 18px 44px -22px rgb(15 23 42 / 0.18),
-    0 0 0 1px rgb(15 23 42 / 0.05);
+    0 18px 44px -20px rgb(15 23 42 / 0.22);
 }
 
 .sidebar-nav-scroll::-webkit-scrollbar {
@@ -420,14 +413,28 @@ body {
 
 [data-tema="claro"] .tema-painel .cartao-vidro {
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(248 250 253 / 0.82) 100%);
+    linear-gradient(180deg, rgb(255 255 255 / 0.97) 0%, rgb(250 252 255 / 0.95) 100%);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid rgb(15 23 42 / 0.08);
+  border: 1px solid rgb(15 23 42 / 0.12);
   box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.95),
-    0 12px 30px -18px rgb(15 23 42 / 0.14);
+    inset 0 1px 0 0 rgb(255 255 255 / 1),
+    0 10px 28px -16px rgb(15 23 42 / 0.16),
+    0 1px 3px 0 rgb(15 23 42 / 0.06);
 }
+
+/* Contraste reforçado de badges coloridos no tema claro */
+[data-tema="claro"] .tema-painel .text-violet-300 { color: #6d28d9; }
+[data-tema="claro"] .tema-painel .text-sky-300 { color: #0369a1; }
+[data-tema="claro"] .tema-painel .text-amber-300 { color: #b45309; }
+[data-tema="claro"] .tema-painel .text-pink-300 { color: #be185d; }
+[data-tema="claro"] .tema-painel .text-emerald-300 { color: #047857; }
+[data-tema="claro"] .tema-painel .text-blue-200 { color: #1d4ed8; }
+[data-tema="claro"] .tema-painel .text-emerald-200 { color: #047857; }
+[data-tema="claro"] .tema-painel .text-violet-200 { color: #6d28d9; }
+[data-tema="claro"] .tema-painel .text-amber-200 { color: #b45309; }
+[data-tema="claro"] .tema-painel .text-rose-200 { color: #be123c; }
+[data-tema="claro"] .tema-painel .text-cyan-200 { color: #0e7490; }
 
 /* ── Barra de rolagem horizontal azul destacada (Clientes & Kanban) ── */
 
