@@ -57,6 +57,7 @@ export function ModalImportarExtrato({
       const res = await fetch("/api/financeiro/importar-documento", {
         method: "POST",
         body: fd,
+        credentials: "include",
       });
       const json = (await res.json()) as {
         ok?: boolean;

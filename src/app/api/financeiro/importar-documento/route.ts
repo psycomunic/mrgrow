@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { obterSessao } from "@/lib/sessao";
-import { pode } from "@/lib/papeis";
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { pode, type Papel } from "@/lib/papeis";
+import { criarClienteAdmin, criarClienteServidor } from "@/lib/supabase/servidor";
 import { hoje } from "@/lib/tempo";
 
 export const runtime = "nodejs";
@@ -34,13 +33,20 @@ function normalizarData(v: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Parser nativo e determinístico de arquivos OFX (bancos brasileiros e Asaas). */
+/** Parser nativo e determinístico de arquivos OFX 1.x (SGML) e 2.x (XML) — bancos brasileiros e Asaas. */
 function parsearOfx(
   conteudo: string,
   clientes: { id: string; nome: string }[],
   categorias: { id: string; nome: string; tipo: string }[],
 ): LancamentoExtraido[] {
-  const blocos = conteudo.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) ?? [];
+  // Suporta blocos com </STMTTRN> explícito OU OFX 1.02 SGML sem tag de fechamento
+  let blocos: string[] = Array.from(conteudo.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) ?? []);
+  if (blocos.length === 0 && /<STMTTRN>/i.test(conteudo)) {
+    blocos = conteudo
+      .split(/<STMTTRN>/i)
+      .slice(1)
+      .map((parte) => `<STMTTRN>${parte.split(/<\/BANKTRANLIST>|<\/STMTTRN>/i)[0]}`);
+  }
   const dataHoje = hoje();
   const resultado: LancamentoExtraido[] = [];
 
@@ -65,7 +71,7 @@ function parsearOfx(
 
     let forma = "transferencia";
     if (memoLower.includes("pix")) forma = "pix";
-    else if (memoLower.includes("boleto") || memoLower.includes("cobranca")) forma = "boleto";
+    else if (memoLower.includes("boleto") || memoLower.includes("cobranca") || memoLower.includes("cobrança")) forma = "boleto";
     else if (memoLower.includes("cartao") || memoLower.includes("cartão") || memoLower.includes("credito")) forma = "cartao";
 
     resultado.push({
@@ -87,11 +93,41 @@ function parsearOfx(
 }
 
 export async function POST(req: Request) {
-  const sessao = await obterSessao();
-  if (!sessao) {
-    return NextResponse.json({ erro: "Sessão expirada. Faça login novamente." }, { status: 401 });
+  const supabase = await criarClienteServidor();
+  let {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    user = refreshed?.user ?? null;
   }
-  if (!pode(sessao.papel, "financeiro", "criar")) {
+
+  if (!user) {
+    return NextResponse.json(
+      { erro: "Sessão expirada. Atualize a página (F5) ou faça login novamente." },
+      { status: 401 },
+    );
+  }
+
+  const admin = criarClienteAdmin();
+  const { data: vinculo } = await admin
+    .from("membros_organizacao")
+    .select("papel, organizacao_id")
+    .eq("usuario_id", user.id)
+    .eq("ativo", true)
+    .order("criado_em", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (!vinculo) {
+    return NextResponse.json({ erro: "Usuário sem organização ativa." }, { status: 403 });
+  }
+
+  const papel = vinculo.papel as Papel;
+  const organizacaoId = vinculo.organizacao_id as string;
+
+  if (!pode(papel, "financeiro", "criar")) {
     return NextResponse.json({ erro: "Sem permissão para lançar no financeiro." }, { status: 403 });
   }
 
@@ -117,18 +153,17 @@ export async function POST(req: Request) {
   }
 
   // Carrega clientes e categorias da organização para o matching automático
-  const db = await criarClienteServidor();
   const [{ data: cliRows }, { data: catRows }] = await Promise.all([
-    db
+    admin
       .from("clientes")
       .select("id, nome, status")
-      .eq("organizacao_id", sessao.organizacaoId)
+      .eq("organizacao_id", organizacaoId)
       .order("nome", { ascending: true })
       .limit(200),
-    db
+    admin
       .from("categorias_financeiras")
       .select("id, nome, tipo")
-      .eq("organizacao_id", sessao.organizacaoId)
+      .eq("organizacao_id", organizacaoId)
       .order("nome", { ascending: true })
       .limit(100),
   ]);
@@ -139,7 +174,11 @@ export async function POST(req: Request) {
 
   // 1. Caminho rápido e nativo para OFX (sem custo de API)
   if (nomeLower.endsWith(".ofx") || nomeLower.endsWith(".qfx")) {
-    const texto = await arquivo.text();
+    const bytes = await arquivo.arrayBuffer();
+    let texto = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    if (texto.includes("\uFFFD")) {
+      texto = new TextDecoder("iso-8859-1").decode(bytes);
+    }
     const lancamentos = parsearOfx(texto, clientes, categorias);
     return NextResponse.json({
       ok: true,
