@@ -109,7 +109,7 @@ export function resumirFinanceiro(
      banco, e contar o valor cheio inflaria o recebido. */
   const entrou = soma(
     receitas.filter(recebido),
-    (m) => (m.valor_pago === null || m.valor_pago === undefined ? m.valor : m.valor_pago),
+    (m) => (m.valor_pago && m.valor_pago > 0 ? m.valor_pago : m.valor),
   );
   const saiu = soma(despesas);
 
@@ -144,7 +144,7 @@ export function porMes(movimentos: Movimento[]): MesResumo[] {
     const linha = mapa.get(k) ?? { competencia: k, previsto: 0, recebido: 0 };
     linha.previsto += m.valor;
     if (recebido(m)) {
-      linha.recebido += m.valor_pago === null || m.valor_pago === undefined ? m.valor : m.valor_pago;
+      linha.recebido += m.valor_pago && m.valor_pago > 0 ? m.valor_pago : m.valor;
     }
     mapa.set(k, linha);
   }

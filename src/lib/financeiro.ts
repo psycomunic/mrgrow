@@ -89,7 +89,7 @@ export async function carregarFinanceiro(): Promise<Financeiro> {
       )
       .eq("organizacao_id", sessao.organizacaoId)
       .order("vencimento", { ascending: false })
-      .limit(200);
+      .limit(2000);
 
     if (error) {
       registrarFalha("carregarFinanceiro", error);

@@ -37,7 +37,7 @@ import {
   slugificar,
 } from "@/lib/utils";
 import { STATUS_LANCAMENTO } from "@/lib/rotulos";
-import { noPeriodo as emJanela, resumirFinanceiro } from "@/lib/resumo";
+import { noPeriodo as emJanela, porMes, resumirFinanceiro } from "@/lib/resumo";
 import {
   BarraFiltros,
   janelaDo,
@@ -494,17 +494,9 @@ export function Lancamentos({
   }
 
   const resumoMensalPlanilha = useMemo(() => {
-    const mapa = new Map<string, { mes: string; previsto: number; recebido: number }>();
-    for (const l of lancamentos) {
-      if (l.tipo !== "receita" || l.status === "cancelado") continue;
-      const m = mesDe(l.competencia) || mesDe(l.vencimento);
-      if (!m) continue;
-      const item = mapa.get(m) ?? { mes: m, previsto: 0, recebido: 0 };
-      item.previsto += l.valor;
-      if (l.status === "pago") item.recebido += l.valor_pago || l.valor;
-      mapa.set(m, item);
-    }
-    return [...mapa.values()].sort((a, b) => b.mes.localeCompare(a.mes));
+    return porMes(lancamentos)
+      .map((m) => ({ mes: m.competencia, previsto: m.previsto, recebido: m.recebido }))
+      .reverse();
   }, [lancamentos]);
 
   async function salvarNovaCategoria(e: React.FormEvent) {
