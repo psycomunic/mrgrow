@@ -602,6 +602,30 @@ export function Lancamentos({
     };
   }, [visiveis]);
 
+  const resumoFiltrado = useMemo(() => {
+    let receitas = 0;
+    let despesas = 0;
+    let qtdReceitas = 0;
+    let qtdDespesas = 0;
+    for (const l of visiveis) {
+      if (l.tipo === "receita") {
+        receitas += l.valor;
+        qtdReceitas += 1;
+      } else {
+        despesas += l.valor;
+        qtdDespesas += 1;
+      }
+    }
+    return {
+      receitas,
+      despesas,
+      saldo: receitas - despesas,
+      totalBruto: receitas + despesas,
+      qtdReceitas,
+      qtdDespesas,
+    };
+  }, [visiveis]);
+
   const pctRecebido = kpis.previsto > 0 ? Math.min(100, Math.round((kpis.recebido / kpis.previsto) * 100)) : 0;
 
   async function salvarNovaCategoria(e: React.FormEvent) {
@@ -1345,6 +1369,7 @@ export function Lancamentos({
           clientes={clientes}
           categorias={categorias}
           encontrados={visiveis.length}
+          resumoFiltro={resumoFiltrado}
         />
 
         {visiveis.length === 0 ? (
@@ -1473,6 +1498,27 @@ export function Lancamentos({
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-borda-forte bg-nevoa/80">
+                <Celula colSpan={5} className="py-3.5 text-xs font-bold tracking-wider text-grafite uppercase">
+                  Total dos {visiveis.length.toLocaleString("pt-BR")}{" "}
+                  {visiveis.length === 1 ? "lançamento filtrado" : "lançamentos filtrados"}
+                </Celula>
+                <Celula
+                  className={cn(
+                    "py-3.5 text-right font-display text-sm font-extrabold whitespace-nowrap tabular-nums",
+                    resumoFiltrado.saldo >= 0 ? "text-sucesso" : "text-perigo",
+                  )}
+                >
+                  {brl(
+                    resumoFiltrado.qtdReceitas > 0 && resumoFiltrado.qtdDespesas > 0
+                      ? resumoFiltrado.saldo
+                      : resumoFiltrado.totalBruto,
+                  )}
+                </Celula>
+                <Celula className="py-3.5" />
+              </tr>
+            </tfoot>
           </Tabela>
         )}
 

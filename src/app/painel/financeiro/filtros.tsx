@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Search, X } from "lucide-react";
 import { Selecao } from "@/components/ui/campo";
-import { cn } from "@/lib/utils";
+import { brl, cn } from "@/lib/utils";
 import { FORMAS_PAGAMENTO, ROTULO_FORMA, STATUS_LANCAMENTO } from "@/lib/rotulos";
 import { limitesDoMes } from "@/lib/resumo";
 import type { Categoria } from "./lancamentos";
@@ -143,12 +143,22 @@ export function quantosAtivos(r: Recorte) {
   );
 }
 
+export type ResumoFiltro = {
+  receitas: number;
+  despesas: number;
+  saldo: number;
+  totalBruto: number;
+  qtdReceitas: number;
+  qtdDespesas: number;
+};
+
 export function BarraFiltros({
   recorte,
   aoMudar,
   clientes,
   categorias,
   encontrados,
+  resumoFiltro,
   acao,
 }: {
   recorte: Recorte;
@@ -156,6 +166,7 @@ export function BarraFiltros({
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
   encontrados: number;
+  resumoFiltro?: ResumoFiltro;
   acao?: React.ReactNode;
 }) {
   const ativos = quantosAtivos(recorte);
@@ -185,20 +196,21 @@ export function BarraFiltros({
   };
 
   return (
-    <div className="cartao space-y-3 rounded-lg p-4">
+    <div className="cartao-vidro space-y-3.5 rounded-2xl p-5">
       {/* Linha 1: período, que é o filtro que todo mundo mexe primeiro. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-0.5 rounded-full bg-nevoa p-0.5">
+        <div className="flex flex-wrap gap-0.5 rounded-xl border border-borda bg-concha/70 p-1">
           {PERIODOS.map((p) => (
             <button
               key={p.v}
+              type="button"
               onClick={() => mudar("periodo", p.v)}
               aria-pressed={recorte.periodo === p.v}
               className={cn(
-                "foco-anel rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                "foco-anel rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
                 recorte.periodo === p.v
-                  ? "bg-carta text-tinta shadow-card"
-                  : "text-cinza hover:text-grafite",
+                  ? "bg-gradient-to-r from-mrg-500/25 to-mrg-500/10 text-acento-forte ring-1 ring-inset ring-mrg-400/35"
+                  : "text-cinza hover:text-tinta",
               )}
             >
               {p.r}
@@ -358,14 +370,78 @@ export function BarraFiltros({
 
         {ativos > 0 && (
           <button
+            type="button"
             onClick={() => aoMudar(RECORTE_PADRAO)}
-            className="foco-anel ml-auto inline-flex items-center gap-1.5 rounded-full border border-borda px-3 py-1 text-xs font-medium text-cinza transition-colors hover:border-borda-forte hover:text-tinta"
+            className="foco-anel ml-auto inline-flex items-center gap-1.5 rounded-xl border border-borda-forte bg-nevoa/80 px-3 py-1.5 text-xs font-semibold text-grafite transition-colors hover:border-perigo/40 hover:bg-perigo/10 hover:text-perigo"
           >
             <X className="size-3.5" />
             Limpar {ativos} {ativos === 1 ? "filtro" : "filtros"}
           </button>
         )}
       </div>
+
+      {/* Faixa de soma automática do resultado filtrado */}
+      {resumoFiltro && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-mrg-400/25 bg-mrg-500/[0.07] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-tinta">
+              <span className="size-2 rounded-full bg-mrg-400 shadow-[0_0_8px_#5798ff]" />
+              {encontrados === 1
+                ? "1 resultado"
+                : `${encontrados.toLocaleString("pt-BR")} resultados`}
+            </span>
+
+            {resumoFiltro.qtdReceitas > 0 && (
+              <span className="text-grafite">
+                Receitas ({resumoFiltro.qtdReceitas}):{" "}
+                <strong className="font-display font-bold tabular-nums text-sucesso">
+                  + {brl(resumoFiltro.receitas)}
+                </strong>
+              </span>
+            )}
+
+            {resumoFiltro.qtdDespesas > 0 && (
+              <span className="text-grafite">
+                Despesas ({resumoFiltro.qtdDespesas}):{" "}
+                <strong className="font-display font-bold tabular-nums text-perigo">
+                  − {brl(resumoFiltro.despesas)}
+                </strong>
+              </span>
+            )}
+
+            {encontrados > 1 && (
+              <span className="text-cinza">
+                Média:{" "}
+                <strong className="font-semibold tabular-nums text-grafite">
+                  {brl(resumoFiltro.totalBruto / encontrados)}
+                </strong>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] font-bold tracking-wider text-cinza uppercase">
+              {resumoFiltro.qtdReceitas > 0 && resumoFiltro.qtdDespesas > 0
+                ? "Saldo filtrado"
+                : "Soma do filtro"}
+            </span>
+            <span
+              className={cn(
+                "rounded-lg border px-3 py-1 font-display text-base font-extrabold tabular-nums",
+                resumoFiltro.saldo >= 0
+                  ? "border-sucesso/35 bg-sucesso/15 text-sucesso"
+                  : "border-perigo/35 bg-perigo/15 text-perigo",
+              )}
+            >
+              {brl(
+                resumoFiltro.qtdReceitas > 0 && resumoFiltro.qtdDespesas > 0
+                  ? resumoFiltro.saldo
+                  : resumoFiltro.totalBruto,
+              )}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
