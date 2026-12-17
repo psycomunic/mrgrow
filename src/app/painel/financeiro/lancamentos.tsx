@@ -31,6 +31,7 @@ import {
   type ArquivoAnexado,
 } from "@/components/painel/envio-arquivo";
 import { Campo, Entrada, AreaTexto, Selecao } from "@/components/ui/campo";
+import { SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { Kpi } from "@/components/painel/kpi";
 import { GraficoArea } from "@/components/painel/grafico-area";
@@ -1597,19 +1598,21 @@ function Dialogo({
               />
             </Campo>
             <Campo rotulo="Forma de pagamento" dica="Opcional">
-              <Selecao
-                value={d.forma_pagamento}
-                onChange={(e) =>
-                  setD((x) => ({ ...x, forma_pagamento: e.target.value }))
-                }
-              >
-                <option value="">Não informada</option>
-                {FORMAS_PAGAMENTO.map((f) => (
-                  <option key={f} value={f}>
-                    {ROTULO_FORMA[f]}
-                  </option>
-                ))}
-              </Selecao>
+              <SelecaoComOutro
+                chaveStorage="financeiro_forma_pagamento"
+                valor={d.forma_pagamento}
+                aoMudar={(v) => setD((x) => ({ ...x, forma_pagamento: v }))}
+                opcoes={[
+                  { valor: "", rotulo: "Não informada" },
+                  ...FORMAS_PAGAMENTO.map((f) => ({
+                    valor: f,
+                    rotulo: ROTULO_FORMA[f],
+                  })),
+                ]}
+                placeholderOutro="Ex.: Asaas, Link de pagamento, Dinheiro…"
+                rotuloAdicionar="+ Adicionar outra forma…"
+                className="w-full rounded-full border border-borda bg-nevoa px-4 py-2.5 text-sm text-tinta transition-colors hover:border-borda-forte foco-anel"
+              />
             </Campo>
           </div>
 

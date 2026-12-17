@@ -14,14 +14,7 @@ export type EtapaConteudo =
   | "agendado"
   | "publicado";
 
-export type FormatoConteudo =
-  | "reels"
-  | "carrossel"
-  | "estatico"
-  | "stories"
-  | "youtube"
-  | "tiktok"
-  | "criativo_ads";
+export type FormatoConteudo = string;
 
 export type StatusAprovacao = "rascunho" | "aguardando" | "aprovado" | "ajustes";
 
@@ -145,6 +138,15 @@ export const PILARES_CONTEUDO = [
   { id: "oferta", rotulo: "Oferta & Conversão" },
   { id: "bastidores", rotulo: "Bastidores & Conexão" },
   { id: "trend", rotulo: "Trend / Viral" },
+] as const;
+
+export const OBJETIVOS_CONTEUDO = [
+  { id: "Agendamentos no WhatsApp", rotulo: "Agendamentos no WhatsApp" },
+  { id: "Vendas diretas / Oferta", rotulo: "Vendas diretas / Oferta" },
+  { id: "Crescimento de seguidores", rotulo: "Crescimento de seguidores" },
+  { id: "Autoridade e salvamentos", rotulo: "Autoridade e salvamentos" },
+  { id: "Cliques no link da bio", rotulo: "Cliques no link da bio" },
+  { id: "Engajamento e Direct", rotulo: "Engajamento e Direct" },
 ] as const;
 
 export function checklistPadrao(formato: FormatoConteudo): ItemChecklist[] {

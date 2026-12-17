@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { contextoDeAcao, falha, fkDaOrganizacao, type Resultado } from "@/lib/acoes";
 import { hoje } from "@/lib/tempo";
-import { FORMAS_PAGAMENTO } from "@/lib/rotulos";
 
 export type { Resultado };
 
@@ -43,8 +42,8 @@ function validar(d: DadosLancamento): string | null {
   if (!Number.isFinite(d.valor_pago) || d.valor_pago < 0) return "Valor pago inválido.";
   if (d.valor_pago > 100_000_000) return "Valor pago fora da faixa.";
 
-  if (d.forma_pagamento && !FORMAS_PAGAMENTO.includes(d.forma_pagamento as (typeof FORMAS_PAGAMENTO)[number])) {
-    return "Forma de pagamento inválida.";
+  if (d.forma_pagamento && d.forma_pagamento.trim().length > 60) {
+    return "Forma de pagamento longa demais.";
   }
 
   /* Marcar como pago sem dizer quando deixa o fluxo de caixa sem data

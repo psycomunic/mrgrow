@@ -20,10 +20,17 @@ export type DadosCriarConteudo = {
   formato: FormatoConteudo;
   canais: string[];
   pilar: string;
+  objetivo?: string | null;
   data_publicacao?: string | null;
+  prazo_entrega?: string | null;
   gancho?: string | null;
   roteiro?: string | null;
+  legenda?: string | null;
   cta?: string | null;
+  link_brutos?: string | null;
+  social_media_id?: string | null;
+  editor_id?: string | null;
+  designer_id?: string | null;
 };
 
 export async function criarConteudo(
@@ -49,13 +56,19 @@ export async function criarConteudo(
       formato: d.formato || "reels",
       canais: d.canais.length ? d.canais : ["instagram_reels"],
       pilar: d.pilar || "autoridade",
+      objetivo: d.objetivo?.trim() || null,
       data_publicacao: d.data_publicacao || null,
+      prazo_entrega: d.prazo_entrega || null,
       gancho: d.gancho?.trim() || null,
       roteiro: d.roteiro?.trim() || null,
+      legenda: d.legenda?.trim() || null,
       cta: d.cta?.trim() || null,
+      link_brutos: d.link_brutos?.trim() || null,
       checklist: checklistPadrao(d.formato || "reels"),
       criado_por: ctx.sessao.usuarioId,
-      social_media_id: ctx.sessao.usuarioId,
+      social_media_id: d.social_media_id || ctx.sessao.usuarioId,
+      editor_id: d.editor_id || null,
+      designer_id: d.designer_id || null,
     })
     .select("id")
     .single();

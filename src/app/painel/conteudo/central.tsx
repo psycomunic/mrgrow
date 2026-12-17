@@ -21,6 +21,7 @@ import {
   CANAIS_CONTEUDO,
   ETAPAS_CONTEUDO,
   FORMATOS_CONTEUDO,
+  OBJETIVOS_CONTEUDO,
   PILARES_CONTEUDO,
   TEMPLATES_ROTEIRO,
   type Conteudo,
@@ -28,6 +29,7 @@ import {
   type FormatoConteudo,
   type MetaConteudoCliente,
 } from "@/lib/conteudo-dados";
+import { ChipsComOutro, SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import type { ClienteSimples, MembroEquipe } from "@/lib/conteudo";
 import { criarConteudo, moverEtapaConteudo, reagendarConteudo, salvarMetaConteudo } from "./acoes";
 import { FichaConteudo } from "./ficha-conteudo";
@@ -77,15 +79,23 @@ export function CentralConteudo({
   const [mesCal, setMesCal] = useState(agora.getMonth());
   const [anoCal, setAnoCal] = useState(agora.getFullYear());
 
-  // Modal de criação rápida
+  // Modal de criação completa
   const [modalCriar, setModalCriar] = useState(false);
   const [novoTitulo, setNovoTitulo] = useState("");
   const [novoClienteId, setNovoClienteId] = useState("");
   const [novaEtapa, setNovaEtapa] = useState<EtapaConteudo>("ideias");
   const [novoFormato, setNovoFormato] = useState<FormatoConteudo>("reels");
-  const [novoCanal, setNovoCanal] = useState("instagram_reels");
+  const [novosCanais, setNovosCanais] = useState<string[]>(["instagram_reels"]);
   const [novoPilar, setNovoPilar] = useState("autoridade");
+  const [novoObjetivo, setNovoObjetivo] = useState("");
   const [novaDataPub, setNovaDataPub] = useState("");
+  const [novoPrazo, setNovoPrazo] = useState("");
+  const [novoSocialId, setNovoSocialId] = useState("");
+  const [novoEditorId, setNovoEditorId] = useState("");
+  const [novoDesignerId, setNovoDesignerId] = useState("");
+  const [novoGancho, setNovoGancho] = useState("");
+  const [novoRoteiro, setNovoRoteiro] = useState("");
+  const [novoLinkBrutos, setNovoLinkBrutos] = useState("");
   const [templateEscolhido, setTemplateEscolhido] = useState("");
 
   // Modal de meta mensal do cliente
@@ -148,8 +158,14 @@ export function CentralConteudo({
   function abrirModalCriar(etapaInicial: EtapaConteudo = "ideias", dataIso?: string) {
     setNovaEtapa(etapaInicial);
     setNovoClienteId(clienteFiltro !== "todos" ? clienteFiltro : "");
-    setNovaDataPub(dataIso ?? "");
+    setNovaDataPub(dataIso ? `${dataIso}T12:00` : "");
+    setNovoPrazo("");
     setNovoTitulo("");
+    setNovoObjetivo("");
+    setNovoGancho("");
+    setNovoRoteiro("");
+    setNovoLinkBrutos("");
+    setNovosCanais(["instagram_reels"]);
     setTemplateEscolhido("");
     setModalCriar(true);
   }
@@ -163,12 +179,18 @@ export function CentralConteudo({
         cliente_id: novoClienteId || null,
         etapa: novaEtapa,
         formato: novoFormato,
-        canais: [novoCanal],
+        canais: novosCanais.length ? novosCanais : ["instagram_reels"],
         pilar: novoPilar,
-        data_publicacao: novaDataPub ? new Date(`${novaDataPub}T12:00:00`).toISOString() : null,
-        gancho: tpl?.gancho ?? null,
-        roteiro: tpl?.roteiro ?? null,
+        objetivo: novoObjetivo || null,
+        data_publicacao: novaDataPub ? new Date(novaDataPub).toISOString() : null,
+        prazo_entrega: novoPrazo || null,
+        gancho: novoGancho.trim() || tpl?.gancho || null,
+        roteiro: novoRoteiro.trim() || tpl?.roteiro || null,
         cta: tpl?.cta ?? null,
+        link_brutos: novoLinkBrutos.trim() || null,
+        social_media_id: novoSocialId || null,
+        editor_id: novoEditorId || null,
+        designer_id: novoDesignerId || null,
       });
 
       if (!res.ok) {
@@ -687,12 +709,33 @@ export function CentralConteudo({
         />
       )}
 
-      {/* Modal de Novo Conteúdo */}
+      {/* Modal de Novo Conteúdo (Completo com + Adicionar outra opção) */}
       {modalCriar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-borda bg-concha p-6 shadow-2xl">
-            <h2 className="font-display text-lg font-bold text-tinta">Novo Conteúdo</h2>
-            <form onSubmit={aoCriar} className="mt-4 space-y-3.5">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setModalCriar(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-borda bg-concha shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-borda px-6 py-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-tinta">Novo Conteúdo</h2>
+                <p className="text-xs text-cinza">
+                  Preencha o briefing completo — qualquer lista permite adicionar opções personalizadas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalCriar(false)}
+                className="text-xs font-semibold text-cinza hover:text-tinta"
+              >
+                Fechar
+              </button>
+            </div>
+
+            <form onSubmit={aoCriar} className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div>
                 <label className="block text-xs font-semibold text-cinza">Título / Tema *</label>
                 <input
@@ -703,13 +746,14 @@ export function CentralConteudo({
                   className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-sm text-tinta"
                 />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-cinza">Cliente</label>
                   <select
                     value={novoClienteId}
                     onChange={(e) => setNovoClienteId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
                   >
                     <option value="">Sem cliente</option>
                     {clientes.map((c) => (
@@ -720,57 +764,139 @@ export function CentralConteudo({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-cinza">Formato</label>
+                  <label className="block text-xs font-semibold text-cinza">Etapa inicial</label>
                   <select
-                    value={novoFormato}
-                    onChange={(e) => setNovoFormato(e.target.value as FormatoConteudo)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                    value={novaEtapa}
+                    onChange={(e) => setNovaEtapa(e.target.value as EtapaConteudo)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
                   >
-                    {FORMATOS_CONTEUDO.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.rotulo}
+                    {ETAPAS_CONTEUDO.map((et) => (
+                      <option key={et.id} value={et.id}>
+                        {et.rotulo}
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Formato</label>
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_formato"
+                    valor={novoFormato}
+                    aoMudar={(v) => setNovoFormato(v)}
+                    opcoes={FORMATOS_CONTEUDO.map((f) => ({ valor: f.id, rotulo: f.rotulo }))}
+                    placeholderOutro="Ex.: Live, Podcast, UGC, VSL…"
+                    rotuloAdicionar="+ Adicionar outro formato…"
+                  />
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+
+              <div>
+                <label className="block text-xs font-semibold text-cinza">
+                  Onde postar (canais de destino)
+                </label>
+                <ChipsComOutro
+                  chaveStorage="conteudo_canais"
+                  selecionados={novosCanais}
+                  aoMudar={setNovosCanais}
+                  opcoes={CANAIS_CONTEUDO.map((c) => ({ valor: c.id, rotulo: c.rotulo }))}
+                  placeholder="Novo canal…"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-cinza">Canal principal</label>
-                  <select
-                    value={novoCanal}
-                    onChange={(e) => setNovoCanal(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    {CANAIS_CONTEUDO.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.curto}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-xs font-semibold text-cinza">Pilar editorial</label>
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_pilar"
+                    valor={novoPilar}
+                    aoMudar={setNovoPilar}
+                    opcoes={PILARES_CONTEUDO.map((p) => ({ valor: p.id, rotulo: p.rotulo }))}
+                    placeholderOutro="Ex.: Storytelling, Institucional…"
+                    rotuloAdicionar="+ Adicionar outro pilar…"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-cinza">Pilar</label>
-                  <select
-                    value={novoPilar}
-                    onChange={(e) => setNovoPilar(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    {PILARES_CONTEUDO.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.rotulo}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-xs font-semibold text-cinza">Objetivo da peça</label>
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_objetivo"
+                    valor={novoObjetivo}
+                    aoMudar={setNovoObjetivo}
+                    opcoes={[
+                      { valor: "", rotulo: "Selecione um objetivo" },
+                      ...OBJETIVOS_CONTEUDO.map((o) => ({ valor: o.id, rotulo: o.rotulo })),
+                    ]}
+                    placeholderOutro="Ex.: Leads qualificados, Retenção…"
+                    rotuloAdicionar="+ Adicionar outro objetivo…"
+                  />
                 </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-cinza">Data postagem</label>
+                  <label className="block text-xs font-semibold text-cinza">Data e hora da publicação</label>
                   <input
-                    type="date"
+                    type="datetime-local"
                     value={novaDataPub}
                     onChange={(e) => setNovaDataPub(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Prazo interno de entrega</label>
+                  <input
+                    type="date"
+                    value={novoPrazo}
+                    onChange={(e) => setNovoPrazo(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Social Media</label>
+                  <select
+                    value={novoSocialId}
+                    onChange={(e) => setNovoSocialId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  >
+                    <option value="">Eu mesmo</option>
+                    {equipe.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Editor de Vídeo</label>
+                  <select
+                    value={novoEditorId}
+                    onChange={(e) => setNovoEditorId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  >
+                    <option value="">Não definido</option>
+                    {equipe.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-cinza">Designer</label>
+                  <select
+                    value={novoDesignerId}
+                    onChange={(e) => setNovoDesignerId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
+                  >
+                    <option value="">Não definido</option>
+                    {equipe.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -781,7 +907,15 @@ export function CentralConteudo({
                 </label>
                 <select
                   value={templateEscolhido}
-                  onChange={(e) => setTemplateEscolhido(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setTemplateEscolhido(id);
+                    const tpl = TEMPLATES_ROTEIRO.find((t) => t.id === id);
+                    if (tpl) {
+                      setNovoGancho(tpl.gancho);
+                      setNovoRoteiro(tpl.roteiro);
+                    }
+                  }}
                   className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
                 >
                   <option value="">Em branco</option>
@@ -793,7 +927,38 @@ export function CentralConteudo({
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div>
+                <label className="block text-xs font-semibold text-cinza">Gancho (3 primeiros segundos / Capa)</label>
+                <input
+                  value={novoGancho}
+                  onChange={(e) => setNovoGancho(e.target.value)}
+                  placeholder="Frase forte para prender a atenção logo no início…"
+                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-cinza">Roteiro / Instruções de produção</label>
+                <textarea
+                  rows={4}
+                  value={novoRoteiro}
+                  onChange={(e) => setNovoRoteiro(e.target.value)}
+                  placeholder="Descreva cenas, falas, texto na tela e direcionamento para gravação/edição…"
+                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-cinza">Pasta de brutos / referências (Google Drive)</label>
+                <input
+                  value={novoLinkBrutos}
+                  onChange={(e) => setNovoLinkBrutos(e.target.value)}
+                  placeholder="https://drive.google.com/…"
+                  className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-borda pt-4">
                 <button
                   type="button"
                   onClick={() => setModalCriar(false)}

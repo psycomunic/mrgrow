@@ -27,7 +27,6 @@ export type DadosNegocio = {
 };
 
 const TEMPERATURAS = ["quente", "morno", "frio"];
-const ORIGENS = ["meta_ads", "google_ads", "indicacao", "organico", "outbound"];
 
 function validar(d: DadosNegocio): string | null {
   if (!d.titulo.trim()) return "Informe o nome do negócio.";
@@ -37,7 +36,7 @@ function validar(d: DadosNegocio): string | null {
   if (d.telefone.trim().length > 40) return "Telefone longo demais.";
   if (!d.etapa_id) return "Selecione a etapa.";
   if (!TEMPERATURAS.includes(d.temperatura)) return "Temperatura inválida.";
-  if (d.origem && !ORIGENS.includes(d.origem)) return "Origem inválida.";
+  if (d.origem && d.origem.trim().length > 60) return "Origem longa demais.";
   if (!Number.isFinite(d.valor_mensal) || d.valor_mensal < 0) return "Valor mensal inválido.";
   if (!Number.isFinite(d.valor_unico) || d.valor_unico < 0) return "Valor de setup inválido.";
   if (d.valor_mensal > 10_000_000 || d.valor_unico > 10_000_000) return "Valor fora da faixa.";

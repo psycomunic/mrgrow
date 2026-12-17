@@ -29,9 +29,7 @@ create table if not exists public.conteudos (
       'publicado'
     )
   ),
-  formato text not null default 'reels' check (
-    formato in ('reels', 'carrossel', 'estatico', 'stories', 'youtube', 'tiktok', 'criativo_ads')
-  ),
+  formato text not null default 'reels',
   canais text[] not null default array['instagram_reels']::text[],
   pilar text not null default 'autoridade',
   objetivo text,
@@ -148,3 +146,6 @@ create policy metas_conteudo_equipe on public.metas_conteudo_cliente
   for all to authenticated
   using (public.e_equipe(organizacao_id))
   with check (public.e_equipe(organizacao_id));
+
+-- Permite formatos personalizados criados direto no painel
+alter table public.conteudos drop constraint if exists conteudos_formato_check;

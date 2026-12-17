@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import { Sobreposicao } from "@/components/ui/sobreposicao";
 import { Campo, Entrada, Selecao } from "@/components/ui/campo";
+import { SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import { brl } from "@/lib/utils";
 import { useCrm } from "./contexto";
 import { ORIGENS, TEMPERATURAS } from "./rotulos";
@@ -224,13 +225,15 @@ export function DialogoNegocio({
                 </Campo>
 
                 <Campo rotulo="Origem">
-                  <Selecao value={dados.origem} onChange={texto("origem")}>
-                    {ORIGENS.map((o) => (
-                      <option key={o.v} value={o.v}>
-                        {o.r}
-                      </option>
-                    ))}
-                  </Selecao>
+                  <SelecaoComOutro
+                    chaveStorage="crm_origem"
+                    valor={dados.origem}
+                    aoMudar={(v) => setDados((d) => ({ ...d, origem: v }))}
+                    opcoes={ORIGENS.map((o) => ({ valor: o.v, rotulo: o.r }))}
+                    placeholderOutro="Ex.: Evento presencial, Parceria, LinkedIn…"
+                    rotuloAdicionar="+ Adicionar outra origem…"
+                    className="w-full rounded-full border border-borda bg-nevoa px-4 py-2.5 text-sm text-tinta transition-colors hover:border-borda-forte foco-anel"
+                  />
                 </Campo>
               </div>
 

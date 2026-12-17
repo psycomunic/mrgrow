@@ -22,6 +22,7 @@ import {
   CANAIS_CONTEUDO,
   ETAPAS_CONTEUDO,
   FORMATOS_CONTEUDO,
+  OBJETIVOS_CONTEUDO,
   PILARES_CONTEUDO,
   TEMPLATES_ROTEIRO,
   urlAprovacaoConteudo,
@@ -30,6 +31,7 @@ import {
   type FormatoConteudo,
   type StatusAprovacao,
 } from "@/lib/conteudo-dados";
+import { ChipsComOutro, SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import type { ClienteSimples, MembroEquipe } from "@/lib/conteudo";
 import { enviarMidiaConteudo, excluirConteudo, salvarConteudo } from "./acoes";
 
@@ -65,14 +67,6 @@ export function FichaConteudo({
 
   function set<K extends keyof Conteudo>(campo: K, valor: Conteudo[K]) {
     setD((prev) => ({ ...prev, [campo]: valor }));
-  }
-
-  function alternarCanal(id: string) {
-    const atual = d.canais ?? [];
-    const proximo = atual.includes(id)
-      ? atual.filter((c) => c !== id)
-      : [...atual, id];
-    set("canais", proximo.length ? proximo : [id]);
   }
 
   function aplicarTemplate(tplId: string) {
@@ -309,17 +303,14 @@ export function FichaConteudo({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Formato</label>
-                  <select
-                    value={d.formato}
-                    onChange={(e) => set("formato", e.target.value as FormatoConteudo)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    {FORMATOS_CONTEUDO.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.rotulo}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_formato"
+                    valor={d.formato}
+                    aoMudar={(v) => set("formato", v as FormatoConteudo)}
+                    opcoes={FORMATOS_CONTEUDO.map((f) => ({ valor: f.id, rotulo: f.rotulo }))}
+                    placeholderOutro="Ex.: Live, Podcast, UGC, VSL…"
+                    rotuloAdicionar="+ Adicionar outro formato…"
+                  />
                 </div>
               </div>
 
@@ -328,49 +319,39 @@ export function FichaConteudo({
                 <label className="block text-[11px] font-semibold text-cinza">
                   Onde postar (canais de destino)
                 </label>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {CANAIS_CONTEUDO.map((canal) => {
-                    const ativo = d.canais.includes(canal.id);
-                    return (
-                      <button
-                        key={canal.id}
-                        type="button"
-                        onClick={() => alternarCanal(canal.id)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          ativo
-                            ? "border-tinta bg-tinta text-concha"
-                            : "border-borda bg-superficie text-cinza hover:text-tinta"
-                        }`}
-                      >
-                        {canal.rotulo}
-                      </button>
-                    );
-                  })}
-                </div>
+                <ChipsComOutro
+                  chaveStorage="conteudo_canais"
+                  selecionados={d.canais}
+                  aoMudar={(novos) => set("canais", novos)}
+                  opcoes={CANAIS_CONTEUDO.map((c) => ({ valor: c.id, rotulo: c.rotulo }))}
+                  placeholder="Novo canal…"
+                />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Pilar editorial</label>
-                  <select
-                    value={d.pilar}
-                    onChange={(e) => set("pilar", e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
-                  >
-                    {PILARES_CONTEUDO.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.rotulo}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_pilar"
+                    valor={d.pilar}
+                    aoMudar={(v) => set("pilar", v)}
+                    opcoes={PILARES_CONTEUDO.map((p) => ({ valor: p.id, rotulo: p.rotulo }))}
+                    placeholderOutro="Ex.: Storytelling, Institucional…"
+                    rotuloAdicionar="+ Adicionar outro pilar…"
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-cinza">Objetivo da peça</label>
-                  <input
-                    value={d.objetivo ?? ""}
-                    onChange={(e) => set("objetivo", e.target.value || null)}
-                    placeholder="Ex.: Gerar mensagens no WhatsApp / Salvamentos"
-                    className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-xs text-tinta"
+                  <SelecaoComOutro
+                    chaveStorage="conteudo_objetivo"
+                    valor={d.objetivo ?? ""}
+                    aoMudar={(v) => set("objetivo", v || null)}
+                    opcoes={[
+                      { valor: "", rotulo: "Selecione um objetivo" },
+                      ...OBJETIVOS_CONTEUDO.map((o) => ({ valor: o.id, rotulo: o.rotulo })),
+                    ]}
+                    placeholderOutro="Ex.: Leads qualificados, Retenção…"
+                    rotuloAdicionar="+ Adicionar outro objetivo…"
                   />
                 </div>
               </div>
