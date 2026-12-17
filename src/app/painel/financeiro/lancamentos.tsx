@@ -33,7 +33,6 @@ import {
 import { Campo, Entrada, AreaTexto, Selecao } from "@/components/ui/campo";
 import { SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import { Etiqueta } from "@/components/ui/etiqueta";
-import { Kpi } from "@/components/painel/kpi";
 import { GraficoArea } from "@/components/painel/grafico-area";
 import { Tabela, Cabecalhos, Linha, Celula } from "@/components/painel/tabela";
 import {
@@ -639,32 +638,43 @@ export function Lancamentos({
 
   return (
     <>
-      {/* ── CABEÇALHO EXECUTIVO INTERATIVO (MÊS/ANO + NAVEGAÇÃO + ABAS) ── */}
-      <section className="cartao space-y-4 rounded-xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mrg-500/15 text-acento-forte">
+      {/* ── CABEÇALHO EXECUTIVO GLASSMORPHISM (MÊS/ANO + ABAS + AÇÕES) ── */}
+      <section className="cartao-vidro relative overflow-hidden rounded-2xl p-5">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -left-24 size-64 rounded-full opacity-40 blur-3xl"
+          style={{
+            background: "radial-gradient(circle, rgba(22,104,245,0.45), transparent 70%)",
+          }}
+        />
+
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-mrg-400/30 bg-mrg-500/15 text-acento-forte shadow-[0_0_24px_-6px_rgba(22,104,245,0.65)]">
               <CalendarDays className="size-5" />
             </span>
+
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold tracking-wider text-cinza uppercase">
-                  Período em exibição
+                <span className="text-[10.5px] font-bold tracking-[0.14em] text-cinza uppercase">
+                  Competência ativa
                 </span>
-                <span className="rounded-full bg-nevoa px-2 py-0.5 text-[10px] font-semibold text-cinza">
-                  Hoje: {dataHoje.split("-").reverse().join("/")}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-borda bg-nevoa/80 px-2.5 py-0.5 text-[11px] font-medium text-grafite">
+                  <span className="size-1.5 rounded-full bg-sucesso shadow-[0_0_8px_#2fd39b]" />
+                  Hoje · {dataHoje.split("-").reverse().join("/")}
                 </span>
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-extrabold tracking-tight text-tinta">
+
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-tinta">
                   {tituloPeriodoTopo}
                 </h2>
-                <div className="inline-flex items-center gap-1 rounded-lg border border-borda bg-concha p-0.5">
+                <div className="inline-flex items-center gap-0.5 rounded-xl border border-borda-forte bg-concha/80 p-0.5 backdrop-blur-md">
                   <button
                     type="button"
                     onClick={() => navegarMes(-1)}
                     title="Mês anterior"
-                    className="rounded-md p-1 text-cinza hover:bg-nevoa hover:text-tinta"
+                    className="grid size-7 place-items-center rounded-lg text-grafite transition-colors hover:bg-nevoa hover:text-tinta"
                   >
                     <ChevronLeft className="size-4" />
                   </button>
@@ -674,9 +684,9 @@ export function Lancamentos({
                     onChange={(e) => {
                       if (e.target.value) irParaMes(e.target.value);
                     }}
-                    className="bg-transparent px-1.5 text-xs font-semibold text-tinta outline-none"
+                    className="cursor-pointer bg-transparent px-2 text-xs font-semibold text-tinta outline-none"
                   >
-                    <option value="">Ir para mês…</option>
+                    <option value="">Selecionar mês…</option>
                     {resumoMensalPlanilha.map((m) => {
                       const [a, mes] = m.mes.split("-");
                       return (
@@ -690,7 +700,7 @@ export function Lancamentos({
                     type="button"
                     onClick={() => navegarMes(1)}
                     title="Próximo mês"
-                    className="rounded-md p-1 text-cinza hover:bg-nevoa hover:text-tinta"
+                    className="grid size-7 place-items-center rounded-lg text-grafite transition-colors hover:bg-nevoa hover:text-tinta"
                   >
                     <ChevronRight className="size-4" />
                   </button>
@@ -702,33 +712,33 @@ export function Lancamentos({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/painel/recebimentos"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-borda-forte bg-nevoa px-3 text-xs font-semibold text-tinta transition-colors hover:bg-nevoa-2"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-sucesso/25 bg-sucesso/10 px-3.5 text-xs font-semibold text-sucesso transition-all hover:border-sucesso/45 hover:bg-sucesso/15"
             >
-              <CheckSquare className="size-3.5 text-sucesso" />
-              Recebimentos (✔)
+              <CheckSquare className="size-3.5" />
+              Recebimentos
             </Link>
             <button
               type="button"
               onClick={() => setCriandoCategoria(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-borda-forte bg-nevoa px-3 text-xs font-semibold text-grafite transition-colors hover:bg-nevoa-2 hover:text-tinta"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-borda-forte bg-nevoa/80 px-3.5 text-xs font-semibold text-grafite transition-all hover:border-mrg-400/35 hover:bg-nevoa-2 hover:text-tinta"
             >
               <Tag className="size-3.5" />
-              + Categoria
+              Nova categoria
             </button>
-            <Botao tamanho="sm" onClick={() => setCriando(true)}>
+            <Botao tamanho="sm" onClick={() => setCriando(true)} className="h-9 rounded-xl shadow-[0_8px_24px_-8px_rgba(22,104,245,0.75)]">
               <Plus className="size-4" />
               Novo lançamento
             </Botao>
           </div>
         </div>
 
-        {/* Barra de progresso de recebimento do período + Abas principais */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-borda pt-3.5">
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-nevoa p-1">
+        {/* Barra inferior: Abas segmentadas + Meta de recebimento */}
+        <div className="relative mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-borda/70 pt-4">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-borda bg-concha/70 p-1">
             {(
               [
-                { id: "geral", rotulo: "Visão Geral & Lançamentos", icone: <LayoutList className="size-3.5" /> },
-                { id: "mensal", rotulo: `Resumo Mensal (${resumoMensalPlanilha.length} meses)`, icone: <Table2 className="size-3.5" /> },
+                { id: "geral", rotulo: "Visão Geral", icone: <LayoutList className="size-3.5" /> },
+                { id: "mensal", rotulo: `Resumo Mensal (${resumoMensalPlanilha.length}m)`, icone: <Table2 className="size-3.5" /> },
                 { id: "clientes", rotulo: "Por Cliente", icone: <Building2 className="size-3.5" /> },
               ] as const
             ).map((aba) => (
@@ -737,9 +747,9 @@ export function Lancamentos({
                 type="button"
                 onClick={() => setAbaFinanceiro(aba.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all",
                   abaFinanceiro === aba.id
-                    ? "bg-carta text-tinta shadow-card"
+                    ? "bg-gradient-to-r from-mrg-500/25 to-mrg-500/10 text-acento-forte ring-1 ring-inset ring-mrg-400/35 shadow-sm"
                     : "text-cinza hover:text-tinta",
                 )}
               >
@@ -749,15 +759,22 @@ export function Lancamentos({
             ))}
           </div>
 
-          <div className="flex min-w-56 flex-1 items-center gap-3 sm:max-w-sm">
+          <div className="flex min-w-60 flex-1 items-center gap-3 sm:max-w-sm">
             <div className="flex-1">
-              <div className="flex justify-between text-[11px] font-semibold">
-                <span className="text-cinza">Progresso de recebimento</span>
-                <span className="text-sucesso">{pctRecebido}%</span>
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-grafite">
+                  Recebido no período
+                </span>
+                <span className="font-display font-bold tabular-nums text-sucesso">
+                  {pctRecebido}%{" "}
+                  <span className="font-sans text-[11px] font-normal text-cinza">
+                    ({brl(kpis.recebido)} / {brl(kpis.previsto)})
+                  </span>
+                </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-nevoa-2">
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-nevoa-2">
                 <div
-                  className="h-full rounded-full bg-sucesso transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-sucesso/80 to-sucesso shadow-[0_0_12px_rgba(47,211,155,0.55)] transition-all duration-500"
                   style={{ width: `${pctRecebido}%` }}
                 />
               </div>
@@ -766,53 +783,167 @@ export function Lancamentos({
         </div>
       </section>
 
+      {/* ── 4 CARDS EXECUTIVOS FINTECH (GLASS BENTO) ── */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* O cartão mostra o recebido, com o previsto embaixo. Antes só o
-            previsto aparecia, e "receitas" de um mês com inadimplência
-            dizia um número que ninguém tinha em conta. */}
-        <Kpi
-          rotulo={`Recebido · ${rotuloPeriodo}`}
-          dica="O que entrou de fato no período. O previsto, logo abaixo, é o total das cobranças — pagas ou não."
-          valor={brl(kpis.recebido)}
-          tom="menta"
-          icone={<TrendingUp />}
-          detalhe={`${brl(kpis.previsto)} previstos · ${numero(kpis.cobrancas)} ${kpis.cobrancas === 1 ? "cobrança" : "cobranças"}`}
-          serie={fluxo.map((m) => m.receitas)}
-        />
-        <Kpi
-          rotulo={`Despesas · ${rotuloPeriodo}`}
-          dica="Tudo que a agência pagou ou vai pagar no período: equipe, ferramentas, escritório e impostos."
-          valor={brl(kpis.despesas)}
-          tom="rosa"
-          icone={<TrendingDown />}
-          serie={fluxo.map((m) => m.despesas)}
-        />
-        <Kpi
-          rotulo={
-            kpis.resultado >= 0
-              ? "Resultado, no azul"
-              : "Resultado, no vermelho"
-          }
-          dica="Recebido menos despesas: dinheiro que existe, não promessa. A linha de baixo mostra o mesmo mês se todo mundo pagar."
-          valor={brl(kpis.resultado)}
-          tom={kpis.resultado >= 0 ? "azul" : "rosa"}
-          icone={<Scale />}
-          detalhe={`${brl(kpis.resultadoPrevisto)} se todos pagarem`}
-          serie={fluxo.map((m) => m.receitas - m.despesas)}
-        />
-        <Kpi
-          rotulo="A receber em atraso"
-          dica="Cobranças vencidas e ainda não quitadas. Quanto mais tempo aqui, menor a chance de entrar."
-          valor={brl(kpis.atrasado)}
-          tom="pessego"
-          icone={<AlertTriangle />}
-          detalhe={`${numero(kpis.qtdAtrasada)} ${kpis.qtdAtrasada === 1 ? "cobrança" : "cobranças"} vencida${kpis.qtdAtrasada === 1 ? "" : "s"}`}
-        />
+        {/* Card 1: Recebido */}
+        <div className="cartao-vidro group relative overflow-hidden rounded-2xl p-5 transition-all hover:border-sucesso/35">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full opacity-25 blur-2xl transition-opacity group-hover:opacity-45"
+            style={{ background: "radial-gradient(circle, #2fd39b, transparent 70%)" }}
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="grid size-9 place-items-center rounded-xl border border-sucesso/25 bg-sucesso/15 text-sucesso">
+              <TrendingUp className="size-4" />
+            </span>
+            <span className="rounded-full border border-sucesso/25 bg-sucesso/10 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-sucesso">
+              {pctRecebido}% recebido
+            </span>
+          </div>
+          <p className="relative mt-4 text-xs font-semibold text-cinza">
+            Recebido · {rotuloPeriodo}
+          </p>
+          <p className="relative mt-1 font-display text-[26px] leading-tight font-extrabold tracking-tight tabular-nums text-tinta">
+            {brl(kpis.recebido)}
+          </p>
+          <div className="relative mt-3 flex items-center justify-between border-t border-borda/60 pt-2.5 text-[11.5px]">
+            <span className="text-grafite">Previsto: <strong className="font-semibold text-tinta tabular-nums">{brl(kpis.previsto)}</strong></span>
+            <span className="text-cinza tabular-nums">{numero(kpis.cobrancas)} {kpis.cobrancas === 1 ? "cob." : "cobs."}</span>
+          </div>
+        </div>
+
+        {/* Card 2: Despesas */}
+        <div className="cartao-vidro group relative overflow-hidden rounded-2xl p-5 transition-all hover:border-perigo/35">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-40"
+            style={{ background: "radial-gradient(circle, #ff6b7d, transparent 70%)" }}
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="grid size-9 place-items-center rounded-xl border border-perigo/25 bg-perigo/15 text-perigo">
+              <TrendingDown className="size-4" />
+            </span>
+            <span className="rounded-full border border-borda bg-nevoa/80 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-grafite">
+              {kpis.recebido > 0 ? `${Math.round((kpis.despesas / kpis.recebido) * 100)}% da receita` : "Saídas"}
+            </span>
+          </div>
+          <p className="relative mt-4 text-xs font-semibold text-cinza">
+            Despesas · {rotuloPeriodo}
+          </p>
+          <p className="relative mt-1 font-display text-[26px] leading-tight font-extrabold tracking-tight tabular-nums text-tinta">
+            {brl(kpis.despesas)}
+          </p>
+          <div className="relative mt-3 flex items-center justify-between border-t border-borda/60 pt-2.5 text-[11.5px]">
+            <span className="text-grafite">Custos operacionais e equipe</span>
+            <span className="text-cinza">No período</span>
+          </div>
+        </div>
+
+        {/* Card 3: Resultado Líquido */}
+        <div className="cartao-vidro group relative overflow-hidden rounded-2xl p-5 transition-all hover:border-mrg-400/40">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full opacity-25 blur-2xl transition-opacity group-hover:opacity-45"
+            style={{
+              background:
+                kpis.resultado >= 0
+                  ? "radial-gradient(circle, #5798ff, transparent 70%)"
+                  : "radial-gradient(circle, #ff6b7d, transparent 70%)",
+            }}
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                "grid size-9 place-items-center rounded-xl border",
+                kpis.resultado >= 0
+                  ? "border-mrg-400/30 bg-mrg-500/15 text-acento-forte"
+                  : "border-perigo/30 bg-perigo/15 text-perigo",
+              )}
+            >
+              <Scale className="size-4" />
+            </span>
+            <span
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums",
+                kpis.resultado >= 0
+                  ? "border-mrg-400/30 bg-mrg-500/15 text-acento-forte"
+                  : "border-perigo/30 bg-perigo/15 text-perigo",
+              )}
+            >
+              {kpis.recebido > 0
+                ? `Margem ${Math.round((kpis.resultado / kpis.recebido) * 100)}%`
+                : kpis.resultado >= 0
+                  ? "No azul"
+                  : "No vermelho"}
+            </span>
+          </div>
+          <p className="relative mt-4 text-xs font-semibold text-cinza">
+            {kpis.resultado >= 0 ? "Saldo líquido (no azul)" : "Saldo líquido (no vermelho)"}
+          </p>
+          <p className="relative mt-1 font-display text-[26px] leading-tight font-extrabold tracking-tight tabular-nums text-tinta">
+            {brl(kpis.resultado)}
+          </p>
+          <div className="relative mt-3 flex items-center justify-between border-t border-borda/60 pt-2.5 text-[11.5px]">
+            <span className="text-grafite">
+              Projetado: <strong className="font-semibold text-tinta tabular-nums">{brl(kpis.resultadoPrevisto)}</strong>
+            </span>
+            <span className="text-cinza">se todos pagarem</span>
+          </div>
+        </div>
+
+        {/* Card 4: Atrasado */}
+        <div className="cartao-vidro group relative overflow-hidden rounded-2xl p-5 transition-all hover:border-alerta/40">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full opacity-25 blur-2xl transition-opacity group-hover:opacity-45"
+            style={{ background: "radial-gradient(circle, #f5a524, transparent 70%)" }}
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="grid size-9 place-items-center rounded-xl border border-alerta/30 bg-alerta/15 text-alerta">
+              <AlertTriangle className="size-4" />
+            </span>
+            <span
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums",
+                kpis.qtdAtrasada > 0
+                  ? "border-alerta/35 bg-alerta/15 text-alerta"
+                  : "border-sucesso/30 bg-sucesso/10 text-sucesso",
+              )}
+            >
+              {kpis.qtdAtrasada > 0
+                ? `${numero(kpis.qtdAtrasada)} vencida${kpis.qtdAtrasada === 1 ? "" : "s"}`
+                : "Em dia"}
+            </span>
+          </div>
+          <p className="relative mt-4 text-xs font-semibold text-cinza">
+            A receber em atraso
+          </p>
+          <p className="relative mt-1 font-display text-[26px] leading-tight font-extrabold tracking-tight tabular-nums text-tinta">
+            {brl(kpis.atrasado)}
+          </p>
+          <div className="relative mt-3 flex items-center justify-between border-t border-borda/60 pt-2.5 text-[11.5px]">
+            <span className="text-grafite">
+              {kpis.qtdAtrasada > 0 ? "Ação de cobrança pendente" : "Nenhuma cobrança vencida"}
+            </span>
+            {kpis.qtdAtrasada > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRecorte((r) => ({ ...r, status: "atrasado" }));
+                  setAbaFinanceiro("geral");
+                }}
+                className="font-semibold text-alerta transition-colors hover:underline"
+              >
+                Filtrar →
+              </button>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* ── ABA 2: RESUMO MENSAL COMPLETO (ESPELHO DA PLANILHA — 33 MESES) ── */}
       {abaFinanceiro === "mensal" && (
-        <section className="cartao overflow-hidden rounded-xl">
+        <section className="cartao-vidro overflow-hidden rounded-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-5 py-4">
             <div>
               <h3 className="font-display text-base font-bold text-tinta">
@@ -895,7 +1026,7 @@ export function Lancamentos({
 
       {/* ── ABA 3: FATURAMENTO POR CLIENTE NO PERÍODO ── */}
       {abaFinanceiro === "clientes" && (
-        <section className="cartao overflow-hidden rounded-xl">
+        <section className="cartao-vidro overflow-hidden rounded-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-5 py-4">
             <div>
               <h3 className="font-display text-base font-bold text-tinta">
@@ -986,67 +1117,149 @@ export function Lancamentos({
       {abaFinanceiro === "geral" && (
       <>
       <section className="grid gap-4 lg:grid-cols-3">
-        <div className="cartao p-5 lg:col-span-2">
-          <h2 className="font-display text-base font-bold text-tinta">
-            Fluxo de caixa
-          </h2>
-          <p className="mt-0.5 mb-4 text-xs text-cinza">
-            Entradas e saídas somadas por mês de vencimento, últimos 6 meses.
-          </p>
+        <div className="cartao-vidro rounded-2xl p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-tinta">
+                Fluxo de caixa
+              </h2>
+              <p className="mt-0.5 text-xs text-cinza">
+                Entradas e saídas somadas por mês de vencimento · últimos 6 meses
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sucesso/25 bg-sucesso/10 px-2.5 py-1 text-sucesso">
+                <span className="size-2 rounded-full bg-sucesso" />
+                Entradas
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-perigo/25 bg-perigo/10 px-2.5 py-1 text-perigo">
+                <span className="size-2 rounded-full bg-perigo" />
+                Saídas
+              </span>
+            </div>
+          </div>
           <GraficoArea
             dados={fluxo}
             series={[
               { chave: "receitas", rotulo: "Receitas", cor: "menta" },
               { chave: "despesas", rotulo: "Despesas", cor: "vermelho" },
             ]}
-            altura={248}
+            altura={256}
             rotuloX={(v) => v}
           />
         </div>
 
-        <div className="cartao flex flex-col p-5">
-          <h2 className="font-display text-base font-bold text-tinta">
-            Recebíveis
-          </h2>
-          <p className="mt-0.5 mb-5 text-xs text-cinza">
-            Onde o dinheiro a receber está parado.
-          </p>
+        <div className="cartao-vidro flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <h2 className="font-display text-base font-bold text-tinta">
+              Saúde dos recebíveis
+            </h2>
+            <p className="mt-0.5 text-xs text-cinza">
+              Distribuição das cobranças do período (clique para filtrar)
+            </p>
+          </div>
 
           {recebiveis.length === 0 ? (
-            <p className="my-auto text-center text-sm text-cinza-claro">
+            <p className="my-auto py-10 text-center text-sm text-cinza-claro">
               Nenhuma receita lançada ainda.
             </p>
           ) : (
-            <ul className="space-y-4">
-              {recebiveis.map((f) => (
-                <li key={f.status}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-grafite">
-                      {STATUS_LANCAMENTO.rotulo(f.status)}
-                    </span>
-                    <span className="font-display text-sm font-bold text-tinta">
-                      {brl(f.valor)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-nevoa-2">
-                    <div
-                      className={`h-full rounded-full ${BARRA[f.status]}`}
-                      style={{ width: `${Math.max(f.parte * 100, 2)}%` }}
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] text-cinza-claro">
-                    {numero(f.qtd)} {f.qtd === 1 ? "lançamento" : "lançamentos"}{" "}
-                    · {numero(f.parte * 100, 0)}% do total
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-4 flex flex-1 flex-col justify-between gap-4">
+              {/* Donut SVG com percentual recebido no centro */}
+              <div className="relative mx-auto flex size-36 items-center justify-center">
+                <svg viewBox="0 0 120 120" className="size-full -rotate-90">
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="46"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="12"
+                    className="text-nevoa-2"
+                  />
+                  {(() => {
+                    const circ = 2 * Math.PI * 46;
+                    let offset = 0;
+                    const cores: Record<string, string> = {
+                      pago: "#2fd39b",
+                      pendente: "#f5a524",
+                      previsto: "#5798ff",
+                      atrasado: "#ff6b7d",
+                    };
+                    return recebiveis.map((f) => {
+                      const len = Math.max(f.parte * circ, 4);
+                      const seg = (
+                        <circle
+                          key={f.status}
+                          cx="60"
+                          cy="60"
+                          r="46"
+                          fill="none"
+                          stroke={cores[f.status] ?? "#5798ff"}
+                          strokeWidth="12"
+                          strokeDasharray={`${len} ${circ}`}
+                          strokeDashoffset={-offset}
+                          strokeLinecap="butt"
+                        />
+                      );
+                      offset += len;
+                      return seg;
+                    });
+                  })()}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="font-display text-2xl font-extrabold tabular-nums text-tinta">
+                    {pctRecebido}%
+                  </span>
+                  <span className="text-[10px] font-semibold tracking-wider text-cinza uppercase">
+                    recebido
+                  </span>
+                </div>
+              </div>
+
+              <ul className="space-y-2">
+                {recebiveis.map((f) => (
+                  <li key={f.status}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRecorte((r) => ({
+                          ...r,
+                          status: r.status === f.status ? "todos" : f.status,
+                        }))
+                      }
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all",
+                        recorte.status === f.status
+                          ? "border-mrg-400/45 bg-mrg-500/15"
+                          : "border-borda/70 bg-nevoa/50 hover:border-borda-forte hover:bg-nevoa",
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`size-2.5 shrink-0 rounded-full ${BARRA[f.status]}`} />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-tinta">
+                            {STATUS_LANCAMENTO.rotulo(f.status)}
+                          </p>
+                          <p className="text-[10.5px] text-cinza">
+                            {numero(f.qtd)} {f.qtd === 1 ? "lançamento" : "lançamentos"} · {numero(f.parte * 100, 0)}%
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-display text-xs font-bold tabular-nums text-tinta">
+                        {brl(f.valor)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       </section>
 
       {porCategoria.itens.length > 0 && (
-        <section className="cartao p-5">
+        <section className="cartao-vidro rounded-2xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="font-display text-base font-bold text-tinta">
@@ -1274,32 +1487,6 @@ export function Lancamentos({
           </button>
         )}
       </section>
-
-      {/* Escondido, não desmontado: assim entra e sai com transição, e o
-          `aria-hidden` com `tabIndex={-1}` impede que o teclado e o leitor
-          de tela alcancem um botão que ninguém está vendo. */}
-      <div
-        aria-hidden={!lancarLonge}
-        className={cn(
-          "fixed right-5 z-40 transition-all duration-200 motion-reduce:transition-none",
-          lancarLonge
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-3 opacity-0",
-        )}
-        style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
-      >
-        <Botao
-          onClick={() => setCriando(true)}
-          tabIndex={lancarLonge ? undefined : -1}
-          className="h-13 rounded-full px-5 shadow-[0_12px_32px_-10px_rgba(22,104,245,.8)] max-sm:w-13 max-sm:px-0"
-        >
-          <Plus className="size-5" />
-          {/* No celular vira só o ícone: um rótulo inteiro ali cobriria a
-              tabela que a pessoa está lendo. O texto continua para quem
-              navega por leitor de tela. */}
-          <span className="max-sm:sr-only">Novo lançamento</span>
-        </Botao>
-      </div>
       </>
       )}
 
