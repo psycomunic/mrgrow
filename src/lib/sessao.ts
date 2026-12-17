@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { criarClienteAdmin, criarClienteServidor } from "@/lib/supabase/servidor";
 import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import { pode, type Acao, type Papel, type Recurso } from "@/lib/papeis";
 
@@ -40,24 +40,29 @@ export const obterSessao = cache(async (): Promise<Sessao | null> => {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: vinculo, error } = await supabase
-    .from("membros_organizacao")
-    .select(
-      "papel, clientes_permitidos, organizacao_id, organizacoes(nome), perfis(nome_completo, avatar_url)",
-    )
-    .eq("usuario_id", user.id)
-    .eq("ativo", true)
-    .order("criado_em", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const admin = criarClienteAdmin();
+  const [{ data: vinculo, error }, { data: perfilRow }] = await Promise.all([
+    admin
+      .from("membros_organizacao")
+      .select("papel, clientes_permitidos, organizacao_id, organizacoes(nome)")
+      .eq("usuario_id", user.id)
+      .eq("ativo", true)
+      .order("criado_em", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    admin
+      .from("perfis")
+      .select("nome_completo, avatar_url")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
 
   if (error) registrarFalha("obterSessao/membros_organizacao", error);
   if (!vinculo) return null;
 
-  const org = vinculo.organizacoes as unknown as { nome: string } | null;
-  const perfil = vinculo.perfis as unknown as
-    | { nome_completo: string | null; avatar_url: string | null }
-    | null;
+  const orgRaw = vinculo.organizacoes as unknown as { nome: string } | { nome: string }[] | null;
+  const org = Array.isArray(orgRaw) ? (orgRaw[0] ?? null) : orgRaw;
+  const perfil = perfilRow as { nome_completo: string | null; avatar_url: string | null } | null;
 
   return {
     usuarioId: user.id,

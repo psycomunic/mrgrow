@@ -3,7 +3,7 @@ import { Topo } from "../_componentes/topo";
 import { FormularioPerfil } from "./formulario";
 import { AvisoDemo } from "@/components/painel/aviso-demo";
 import { exigirEquipe } from "@/lib/sessao";
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { criarClienteAdmin } from "@/lib/supabase/servidor";
 import { modoDemonstracao } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Meu perfil" };
@@ -15,17 +15,23 @@ export default async function PaginaPerfil() {
      carrega só o que a barra lateral usa. */
   let telefone = "";
   let cargo = "";
+  let avatarUrl = sessao.avatarUrl ?? "";
 
   if (!modoDemonstracao()) {
-    const db = await criarClienteServidor();
+    const db = criarClienteAdmin();
     const { data } = await db
       .from("perfis")
-      .select("telefone, cargo")
+      .select("telefone, cargo, avatar_url")
       .eq("id", sessao.usuarioId)
       .maybeSingle();
-    const p = data as { telefone: string | null; cargo: string | null } | null;
+    const p = data as {
+      telefone: string | null;
+      cargo: string | null;
+      avatar_url: string | null;
+    } | null;
     telefone = p?.telefone ?? "";
     cargo = p?.cargo ?? "";
+    if (p?.avatar_url) avatarUrl = p.avatar_url;
   }
 
   return (
@@ -39,7 +45,7 @@ export default async function PaginaPerfil() {
             nome_completo: sessao.nome ?? "",
             telefone,
             cargo,
-            avatar_url: sessao.avatarUrl ?? "",
+            avatar_url: avatarUrl,
           }}
           email={sessao.email ?? ""}
           papel={sessao.papel}
