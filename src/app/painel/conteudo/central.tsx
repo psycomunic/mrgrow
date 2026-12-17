@@ -78,10 +78,10 @@ function AvatarCliente({
 }) {
   const dim =
     tamanho === "xs"
-      ? "size-7 rounded-lg text-[10px]"
+      ? "h-7 w-11 rounded-lg text-[10px]"
       : tamanho === "md"
-        ? "size-14 rounded-2xl text-sm shadow-md"
-        : "size-9 rounded-xl text-xs shadow-sm";
+        ? "h-14 w-24 rounded-2xl text-sm shadow-md"
+        : "h-10 w-16 rounded-xl text-xs shadow-sm";
 
   if (agencia) {
     return (
@@ -90,7 +90,7 @@ function AvatarCliente({
       >
         <Lampada
           className={
-            tamanho === "md" ? "h-7 w-auto" : tamanho === "sm" ? "h-4.5 w-auto" : "h-3.5 w-auto"
+            tamanho === "md" ? "h-8 w-auto" : tamanho === "sm" ? "h-5 w-auto" : "h-4 w-auto"
           }
         />
       </span>
