@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -252,6 +252,31 @@ export function CentralConteudo({
   const [busca, setBusca] = useState("");
   const [expandidosCliente, setExpandidosCliente] = useState<Record<string, boolean>>({});
   const [expandidosColuna, setExpandidosColuna] = useState<Record<string, boolean>>({});
+
+  // Navegação lateral suave do Kanban com setas flutuantes
+  const kanbanRef = useRef<HTMLDivElement>(null);
+  const [podeRolarEsq, setPodeRolarEsq] = useState(false);
+  const [podeRolarDir, setPodeRolarDir] = useState(true);
+
+  const atualizarSetasKanban = useCallback(() => {
+    const el = kanbanRef.current;
+    if (!el) return;
+    setPodeRolarEsq(el.scrollLeft > 8);
+    setPodeRolarDir(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
+
+  useEffect(() => {
+    if (visao !== "kanban") return;
+    atualizarSetasKanban();
+    window.addEventListener("resize", atualizarSetasKanban);
+    return () => window.removeEventListener("resize", atualizarSetasKanban);
+  }, [visao, atualizarSetasKanban, conteudos.length]);
+
+  function rolarKanban(direcao: -1 | 1) {
+    const el = kanbanRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direcao * 340, behavior: "smooth" });
+  }
 
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [arrastandoId, setArrastandoId] = useState<string | null>(null);
@@ -925,7 +950,37 @@ export function CentralConteudo({
 
       {/* ── VISÃO 1: PIPELINE KANBAN ESTILO TRELLO ──────────────────── */}
       {visao === "kanban" && (
-        <div className="flex gap-3.5 overflow-x-auto pb-4">
+        <div className="relative">
+          {/* Setas flutuantes esquerda / direita sempre visíveis na altura da tela */}
+          {podeRolarEsq && (
+            <button
+              type="button"
+              onClick={() => rolarKanban(-1)}
+              aria-label="Ver colunas à esquerda"
+              title="Rolar para a esquerda"
+              className="fixed top-1/2 left-4 z-40 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-mrg-400/60 bg-carta/90 text-acento-forte shadow-[0_0_24px_-2px_rgba(22,104,245,0.85)] backdrop-blur-md transition-all hover:scale-110 hover:bg-mrg-500 hover:text-white lg:left-[5.5rem] foco-anel"
+            >
+              <ChevronLeft className="size-5 stroke-[2.5]" />
+            </button>
+          )}
+
+          {podeRolarDir && (
+            <button
+              type="button"
+              onClick={() => rolarKanban(1)}
+              aria-label="Ver colunas à direita"
+              title="Ver mais colunas à direita"
+              className="fixed top-1/2 right-5 z-40 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-mrg-400/60 bg-carta/90 text-acento-forte shadow-[0_0_24px_-2px_rgba(22,104,245,0.85)] backdrop-blur-md transition-all hover:scale-110 hover:bg-mrg-500 hover:text-white foco-anel"
+            >
+              <ChevronRight className="size-5 stroke-[2.5]" />
+            </button>
+          )}
+
+          <div
+            ref={kanbanRef}
+            onScroll={atualizarSetasKanban}
+            className="flex gap-3.5 overflow-x-auto pb-4 scroll-smooth"
+          >
           {ETAPAS_CONTEUDO.map((etapa) => {
             const itens = filtrados.filter((c) => c.etapa === etapa.id);
             const colExpandida = Boolean(expandidosColuna[etapa.id]);
@@ -1034,6 +1089,7 @@ export function CentralConteudo({
               </div>
             );
           })}
+          </div>
         </div>
       )}
 
