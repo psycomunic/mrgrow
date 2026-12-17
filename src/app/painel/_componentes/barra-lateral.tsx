@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Menu, X } from "lucide-react";
 import { Lampada, Logotipo } from "@/components/marca";
 import { MARCA } from "@/lib/marca";
 import { Icone } from "@/components/painel/icone";
@@ -42,11 +42,11 @@ export function BarraLateral({
   function renderizarConteudo(compacto: boolean) {
     return (
       <div className="flex h-full flex-col">
-        {/* Cabeçalho com marca + botão de recolher/expandir */}
+        {/* Cabeçalho com marca livre e sem sobreposição */}
         <div
           className={cn(
             "relative flex h-[4.5rem] shrink-0 items-center border-b border-white/[0.06]",
-            compacto ? "justify-center px-2" : "justify-between gap-2 px-4",
+            compacto ? "justify-center px-2" : "px-4",
           )}
         >
           <Link
@@ -54,7 +54,7 @@ export function BarraLateral({
             onClick={fechar}
             className={cn(
               "flex min-w-0 items-center gap-2.5 rounded-lg py-1 transition-opacity hover:opacity-90 foco-anel",
-              compacto ? "justify-center" : "",
+              compacto ? "justify-center" : "w-full",
             )}
             aria-label="Ir para a visão geral"
             title={compacto ? organizacao : undefined}
@@ -65,8 +65,8 @@ export function BarraLateral({
               </span>
             ) : daCasa ? (
               <span className="min-w-0">
-                <Logotipo className="h-5 w-auto text-tinta" />
-                <span className="mt-1 block text-[11px] font-medium text-cinza-claro">
+                <Logotipo className="h-[18px] w-auto max-w-full text-tinta" />
+                <span className="mt-1.5 block text-[11px] font-medium text-cinza-claro">
                   Plataforma da agência
                 </span>
               </span>
@@ -86,35 +86,7 @@ export function BarraLateral({
               </>
             )}
           </Link>
-
-          {/* Botão de recolher no desktop quando expandido */}
-          {!compacto && aoAlternarRecolhida && (
-            <button
-              type="button"
-              onClick={aoAlternarRecolhida}
-              title="Recolher menu (Ctrl+B)"
-              aria-label="Recolher menu lateral"
-              className="hidden size-8 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cinza transition-all hover:border-mrg-400/35 hover:bg-mrg-500/15 hover:text-acento-forte lg:grid foco-anel"
-            >
-              <PanelLeftClose className="size-4" />
-            </button>
-          )}
         </div>
-
-        {/* Botão para expandir quando recolhido */}
-        {compacto && aoAlternarRecolhida && (
-          <div className="flex shrink-0 justify-center pt-2.5">
-            <button
-              type="button"
-              onClick={aoAlternarRecolhida}
-              title="Expandir menu (Ctrl+B)"
-              aria-label="Expandir menu lateral"
-              className="grid size-9 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-cinza transition-all hover:border-mrg-400/40 hover:bg-mrg-500/15 hover:text-acento-forte foco-anel"
-            >
-              <PanelLeftOpen className="size-4" />
-            </button>
-          </div>
-        )}
 
         {/* Navegação principal */}
         <nav
@@ -277,13 +249,28 @@ export function BarraLateral({
 
   return (
     <>
-      {/* Sidebar desktop com efeito de vidro e largura animada */}
+      {/* Sidebar desktop com efeito de vidro, largura animada e alça lateral de recolher */}
       <aside
         className={cn(
           "sidebar-vidro fixed inset-y-3 left-3 z-40 hidden rounded-2xl transition-[width] duration-300 ease-out lg:block",
           recolhida ? "w-[4.5rem]" : "w-60",
         )}
       >
+        {aoAlternarRecolhida && (
+          <button
+            type="button"
+            onClick={aoAlternarRecolhida}
+            title={recolhida ? "Expandir menu (Ctrl+B)" : "Recolher menu (Ctrl+B)"}
+            aria-label={recolhida ? "Expandir menu lateral" : "Recolher menu lateral"}
+            className="absolute top-[4.5rem] -right-3.5 z-50 grid size-7 -translate-y-1/2 place-items-center rounded-full border border-mrg-400/60 bg-carta text-acento-forte shadow-[0_0_18px_-2px_rgba(22,104,245,0.75)] transition-all duration-200 hover:scale-110 hover:border-mrg-300 hover:bg-mrg-500 hover:text-white foco-anel"
+          >
+            {recolhida ? (
+              <ChevronRight className="size-4 stroke-[2.5]" />
+            ) : (
+              <ChevronLeft className="size-4 stroke-[2.5]" />
+            )}
+          </button>
+        )}
         {renderizarConteudo(recolhida)}
       </aside>
 
