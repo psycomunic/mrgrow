@@ -5,6 +5,7 @@ import { registrarFalha } from "@/lib/dados";
 import { contextoDeAcao, falha, pertence, type Banco, type Resultado } from "@/lib/acoes";
 import { ROTULO_PAPEL, type Papel } from "@/lib/papeis";
 import { criarClienteAdmin } from "@/lib/supabase/servidor";
+import { enviarEmail, templateEmailMrGrow } from "@/lib/email";
 
 export type { Resultado };
 
@@ -178,14 +179,39 @@ export async function reativarMembro(membroId: string): Promise<Resultado> {
  * essa pessoa não precisa criar senha, só entrar e aceitar. O aviso diz
  * isso em vez de fingir que o e-mail saiu.
  */
-async function enviarConvitePorEmail(email: string, destino: string): Promise<string | null> {
+async function enviarConvitePorEmail(
+  email: string,
+  destino: string,
+  papel: string,
+): Promise<string | null> {
   try {
-    const admin = criarClienteAdmin();
-    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
-    if (!site) return "Convite criado, mas o endereço do site não está configurado — copie o link.";
+    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(
+      /\/+$/,
+      "",
+    );
+    const linkCompleto = `${site}${destino}`;
+    const rotuloPapel = ROTULO_PAPEL[papel as Papel] ?? papel;
 
+    /* Prioriza envio direto via Resend (domínio verificado mrgrowagencia.com.br). */
+    if (process.env.RESEND_API_KEY) {
+      const res = await enviarEmail({
+        para: email,
+        assunto: "Seu convite para o painel da MR Grow",
+        html: templateEmailMrGrow({
+          titulo: "Você foi convidado para a equipe MR Grow",
+          corpo: `<p>Seu acesso foi liberado com o perfil de <strong>${rotuloPapel}</strong>.</p>
+                  <p>Clique no botão abaixo para criar sua senha e entrar na plataforma:</p>`,
+          botaoTexto: "Aceitar convite e entrar",
+          botaoUrl: linkCompleto,
+        }),
+      });
+      if (res.ok) return null;
+      return `Convite criado, mas o envio falhou (${res.erro}). Copie o link e mande você mesmo.`;
+    }
+
+    const admin = criarClienteAdmin();
     const { error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${site}${destino}`,
+      redirectTo: linkCompleto,
     });
     if (!error) return null;
 
@@ -277,7 +303,7 @@ export async function convidarMembro(email: string, papel: string): Promise<Resu
        Antes nada disso acontecia: a ação só gravava a linha em `convites`
        e devolvia um link para `/entrar?convite=…`, que a tela de login
        ignora. Quem recebia o link via a tela de login e mais nada. */
-    const aviso = await enviarConvitePorEmail(alvo, destino);
+    const aviso = await enviarConvitePorEmail(alvo, destino, papel);
 
     revalidatePath("/painel/equipe");
     return { ok: true, demo: false, link: destino, aviso };
@@ -408,9 +434,85 @@ export async function criarUsuario(
 
     if (erroVinculo) return falha("criarUsuario/vinculo", erroVinculo, "Acesso criado, mas o vínculo falhou.");
 
+    /* Envia e-mail de boas-vindas com login e senha via Resend. */
+    if (process.env.RESEND_API_KEY) {
+      const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(/\/+$/, "");
+      const rotuloPapel = ROTULO_PAPEL[papel as Papel] ?? papel;
+      await enviarEmail({
+        para: alvo,
+        assunto: "Seu acesso ao painel MR Grow está pronto",
+        html: templateEmailMrGrow({
+          titulo: `Olá, ${nome.trim()}!`,
+          corpo: `<p>Seu acesso à plataforma <strong>MR Grow</strong> foi criado com o perfil de <strong>${rotuloPapel}</strong>.</p>
+                  <p><strong>E-mail:</strong> ${alvo}<br/><strong>Senha temporária:</strong> ${senha}</p>
+                  <p>Você pode alterar sua senha assim que entrar em <em>Meu perfil</em>.</p>`,
+          botaoTexto: "Entrar no painel MR Grow",
+          botaoUrl: `${site}/entrar`,
+        }),
+      });
+    }
+
     revalidatePath("/painel/equipe");
     return { ok: true, demo: false };
   } catch (e) {
     return falha("criarUsuario", e, "Não foi possível criar o acesso.");
+  }
+}
+
+/**
+ * Gera um link seguro de definição/recuperação de senha no Supabase Auth
+ * e envia diretamente pelo Resend (mrgrowagencia.com.br).
+ */
+export async function reenviarAcessoPorEmail(membroId: string): Promise<Resultado> {
+  const ctx = await contextoDeAcao("equipe", "editar");
+  if (ctx.estado === "demo") return { ok: true, demo: true };
+  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
+  const { sessao, db } = ctx;
+
+  try {
+    const membro = await buscarMembro(db, membroId, sessao.organizacaoId);
+    if (!membro) return { ok: false, demo: false, erro: "Membro não encontrado." };
+
+    const admin = criarClienteAdmin();
+    const { data: userRes, error: errUser } = await admin.auth.admin.getUserById(membro.usuario_id);
+    const email = userRes?.user?.email;
+    const nome =
+      (userRes?.user?.user_metadata?.nome_completo as string | undefined) ||
+      email?.split("@")[0] ||
+      "";
+
+    if (errUser || !email) {
+      return { ok: false, demo: false, erro: "Não foi possível localizar o e-mail deste usuário." };
+    }
+
+    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mrgrowagencia.com.br").replace(/\/+$/, "");
+    const { data: linkData, error: errLink } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: { redirectTo: `${site}/api/auth/callback?next=/painel/perfil` },
+    });
+
+    const linkAcesso = linkData?.properties?.action_link ?? `${site}/entrar`;
+    if (errLink) {
+      registrarFalha("reenviarAcessoPorEmail/generateLink", errLink);
+    }
+
+    const res = await enviarEmail({
+      para: email,
+      assunto: "Seu link de acesso ao painel MR Grow",
+      html: templateEmailMrGrow({
+        titulo: `Olá${nome ? `, ${nome}` : ""}!`,
+        corpo: `<p>Seu acesso à plataforma <strong>MR Grow</strong> está ativo como <strong>${ROTULO_PAPEL[membro.papel]}</strong>.</p>
+                <p>Clique no botão abaixo para entrar diretamente e definir sua senha:</p>
+                <p style="font-size:12px;color:#94a3b8;">Login: <strong>${email}</strong></p>`,
+        botaoTexto: "Acessar painel e definir senha",
+        botaoUrl: linkAcesso,
+      }),
+    });
+
+    if (!res.ok) return { ok: false, demo: false, erro: res.erro };
+    return { ok: true, demo: false };
+  } catch (e) {
+    return falha("reenviarAcessoPorEmail", e, "Não foi possível enviar o e-mail de acesso.");
   }
 }

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { Copy, Link2, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import { Mail } from "lucide-react";
+import { reenviarAcessoPorEmail } from "./acoes";
 import { Botao } from "@/components/ui/botao";
 import { Sobreposicao } from "@/components/ui/sobreposicao";
 import { Campo, Entrada, Selecao } from "@/components/ui/campo";
@@ -102,15 +104,36 @@ export function Membros() {
                   {souEu ? (
                     <span className="text-xs text-cinza-claro">—</span>
                   ) : (
-                    <Botao
-                      variante="fantasma"
-                      tamanho="sm"
-                      onClick={() => alternarAcesso(m)}
-                      disabled={ocupado}
-                      className={m.ativo ? "hover:text-perigo" : "hover:text-sucesso"}
-                    >
-                      {m.ativo ? "Desativar" : "Reativar"}
-                    </Botao>
+                    <div className="inline-flex items-center justify-end gap-1">
+                      {m.ativo && (
+                        <Botao
+                          variante="fantasma"
+                          tamanho="sm"
+                          disabled={ocupado}
+                          onClick={async () => {
+                            const r = await reenviarAcessoPorEmail(m.id);
+                            if (!r.ok) {
+                              toast.error(r.erro ?? "Não foi possível enviar o acesso.");
+                              return;
+                            }
+                            toast.success(`Link de acesso enviado para ${m.email}!`);
+                          }}
+                          title={`Enviar link de acesso para ${m.email}`}
+                        >
+                          <Mail className="size-3.5" />
+                          Enviar acesso
+                        </Botao>
+                      )}
+                      <Botao
+                        variante="fantasma"
+                        tamanho="sm"
+                        onClick={() => alternarAcesso(m)}
+                        disabled={ocupado}
+                        className={m.ativo ? "hover:text-perigo" : "hover:text-sucesso"}
+                      >
+                        {m.ativo ? "Desativar" : "Reativar"}
+                      </Botao>
+                    </div>
                   )}
                 </Celula>
               </Linha>
