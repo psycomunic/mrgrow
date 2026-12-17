@@ -499,112 +499,207 @@ export function CentralConteudo({
         </div>
       )}
 
-      {/* ── VISÃO 2: CALENDÁRIO EDITORIAL ───────────────────────────── */}
-      {visao === "calendario" && (
-        <div className="rounded-xl border border-borda bg-superficie p-4">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-base font-extrabold text-tinta">
-              {MESES_PT[mesCal]} de {anoCal}
-            </h2>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  if (mesCal === 0) {
-                    setMesCal(11);
-                    setAnoCal((a) => a - 1);
-                  } else {
-                    setMesCal((m) => m - 1);
-                  }
-                }}
-                className="rounded-lg border border-borda bg-concha p-1.5 text-tinta hover:bg-nevoa"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMesCal(agora.getMonth());
-                  setAnoCal(agora.getFullYear());
-                }}
-                className="rounded-lg border border-borda bg-concha px-3 py-1.5 text-xs font-semibold text-tinta hover:bg-nevoa"
-              >
-                Hoje
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (mesCal === 11) {
-                    setMesCal(0);
-                    setAnoCal((a) => a + 1);
-                  } else {
-                    setMesCal((m) => m + 1);
-                  }
-                }}
-                className="rounded-lg border border-borda bg-concha p-1.5 text-tinta hover:bg-nevoa"
-              >
-                <ChevronRight className="size-4" />
-              </button>
+      {/* ── VISÃO 2: CALENDÁRIO EDITORIAL (GLASSMORPHISM + 100% CLICÁVEL) ── */}
+      {visao === "calendario" && (() => {
+        const hojeIso = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+        const prefixoMes = `${anoCal}-${String(mesCal + 1).padStart(2, "0")}`;
+        const agendadosNoMes = filtrados.filter((c) => c.data_publicacao?.startsWith(prefixoMes)).length;
+
+        return (
+          <div className="cartao-vidro relative overflow-hidden rounded-2xl p-5">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full opacity-30 blur-3xl"
+              style={{
+                background: "radial-gradient(circle, rgba(22,104,245,0.45), transparent 70%)",
+              }}
+            />
+
+            {/* Cabeçalho do calendário */}
+            <div className="relative mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-tinta">
+                  {MESES_PT[mesCal]} de {anoCal}
+                </h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-mrg-400/30 bg-mrg-500/15 px-3 py-0.5 text-xs font-semibold text-acento-forte">
+                  <CalendarDays className="size-3.5" />
+                  {agendadosNoMes} {agendadosNoMes === 1 ? "post no mês" : "posts no mês"}
+                </span>
+                <span className="hidden text-xs text-cinza md:inline">
+                  Clique em qualquer dia para agendar · arraste cards para reagendar
+                </span>
+              </div>
+
+              <div className="inline-flex items-center gap-1 rounded-xl border border-borda-forte bg-concha/80 p-1 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (mesCal === 0) {
+                      setMesCal(11);
+                      setAnoCal((a) => a - 1);
+                    } else {
+                      setMesCal((m) => m - 1);
+                    }
+                  }}
+                  title="Mês anterior"
+                  className="grid size-8 place-items-center rounded-lg text-grafite transition-colors hover:bg-nevoa hover:text-tinta"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMesCal(agora.getMonth());
+                    setAnoCal(agora.getFullYear());
+                  }}
+                  className="rounded-lg bg-mrg-500/15 px-3.5 py-1.5 text-xs font-semibold text-acento-forte transition-colors hover:bg-mrg-500/25"
+                >
+                  Hoje
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (mesCal === 11) {
+                      setMesCal(0);
+                      setAnoCal((a) => a + 1);
+                    } else {
+                      setMesCal((m) => m + 1);
+                    }
+                  }}
+                  title="Próximo mês"
+                  className="grid size-8 place-items-center rounded-lg text-grafite transition-colors hover:bg-nevoa hover:text-tinta"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Dias da semana */}
+            <div className="relative grid grid-cols-7 gap-2 rounded-xl border border-borda/70 bg-concha/60 px-2 py-2 text-center text-[11px] font-bold tracking-[0.12em] uppercase">
+              {DIAS_SEMANA.map((d, i) => (
+                <div
+                  key={d}
+                  className={i === 0 || i === 6 ? "text-acento-forte/75" : "text-grafite"}
+                >
+                  {d}
+                </div>
+              ))}
+            </div>
+
+            {/* Grade de dias clicáveis */}
+            <div className="relative mt-2 grid grid-cols-7 gap-2">
+              {diasCalendario.map((cel, idx) => {
+                if (!cel.data) {
+                  return (
+                    <div
+                      key={`empty-${idx}`}
+                      className="min-h-[7.5rem] rounded-xl border border-borda/25 bg-concha/20"
+                    />
+                  );
+                }
+
+                const doDia = filtrados.filter((c) => c.data_publicacao?.startsWith(cel.data!));
+                const ehHoje = cel.data === hojeIso;
+                const ehFimDeSemana = idx % 7 === 0 || idx % 7 === 6;
+
+                return (
+                  <div
+                    key={cel.data}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => abrirModalCriar("roteiro", cel.data!)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        abrirModalCriar("roteiro", cel.data!);
+                      }
+                    }}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      aoSoltarNoDia(cel.data!);
+                    }}
+                    title={`Clique para agendar conteúdo em ${cel.dia}/${String(mesCal + 1).padStart(2, "0")}/${anoCal}`}
+                    className={[
+                      "group flex min-h-[7.5rem] cursor-pointer flex-col rounded-xl border p-2.5 text-left transition-all duration-200 foco-anel",
+                      ehHoje
+                        ? "border-mrg-400/60 bg-mrg-500/[0.10] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_0_24px_-10px_rgba(22,104,245,0.7)] hover:border-mrg-300"
+                        : ehFimDeSemana
+                          ? "border-borda/60 bg-concha/55 hover:border-mrg-400/45 hover:bg-mrg-500/[0.06]"
+                          : "border-borda/80 bg-nevoa/45 hover:border-mrg-400/50 hover:bg-mrg-500/[0.07]",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={[
+                            "grid size-6 place-items-center rounded-lg text-xs font-bold tabular-nums transition-colors",
+                            ehHoje
+                              ? "bg-mrg-500 text-white shadow-[0_0_12px_rgba(22,104,245,0.85)]"
+                              : "text-grafite group-hover:bg-mrg-500/20 group-hover:text-acento-forte",
+                          ].join(" ")}
+                        >
+                          {cel.dia}
+                        </span>
+                        {ehHoje && (
+                          <span className="rounded-md bg-mrg-500/20 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-acento-forte uppercase">
+                            Hoje
+                          </span>
+                        )}
+                      </div>
+
+                      <span className="inline-flex items-center gap-0.5 rounded-md border border-mrg-400/30 bg-mrg-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-acento-forte opacity-0 transition-all group-hover:opacity-100">
+                        <Plus className="size-3" />
+                        <span className="hidden xl:inline">Criar</span>
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex-1 space-y-1.5">
+                      {doDia.map((item) => {
+                        const et = ETAPAS_CONTEUDO.find((e) => e.id === item.etapa);
+                        const cor = et?.cor ?? "#5798ff";
+                        const hora = item.data_publicacao?.slice(11, 16);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              e.stopPropagation();
+                              setArrastandoId(item.id);
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setAbertoId(item.id);
+                            }}
+                            className="flex w-full items-center gap-1.5 rounded-lg border border-white/[0.08] bg-carta/90 px-2 py-1 text-left text-[11px] font-medium text-tinta shadow-sm transition-all hover:scale-[1.02] hover:border-mrg-400/50"
+                            style={{ borderLeftWidth: 3, borderLeftColor: cor }}
+                            title={`${item.titulo}${item.cliente_nome ? ` · ${item.cliente_nome}` : ""}`}
+                          >
+                            <span className="min-w-0 flex-1 truncate">
+                              {hora && hora !== "00:00" && (
+                                <span className="mr-1 font-bold tabular-nums text-cinza">
+                                  {hora}
+                                </span>
+                              )}
+                              {item.cliente_nome ? (
+                                <span className="font-semibold text-acento-forte">
+                                  {item.cliente_nome.split(" ")[0]} ·{" "}
+                                </span>
+                              ) : null}
+                              {item.titulo}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-cinza uppercase">
-            {DIAS_SEMANA.map((d) => (
-              <div key={d} className="py-1">
-                {d}
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-1 grid grid-cols-7 gap-1.5">
-            {diasCalendario.map((cel, idx) => {
-              if (!cel.data) {
-                return <div key={`empty-${idx}`} className="min-h-28 rounded-lg bg-concha/30" />;
-              }
-              const doDia = filtrados.filter((c) => c.data_publicacao?.startsWith(cel.data!));
-              return (
-                <div
-                  key={cel.data}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => aoSoltarNoDia(cel.data!)}
-                  className="group flex min-h-28 flex-col rounded-lg border border-borda bg-concha p-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-cinza">{cel.dia}</span>
-                    <button
-                      type="button"
-                      onClick={() => abrirModalCriar("roteiro", cel.data!)}
-                      className="rounded p-0.5 text-cinza opacity-0 transition-opacity hover:bg-superficie hover:text-tinta group-hover:opacity-100"
-                      title="Criar conteúdo neste dia"
-                    >
-                      <Plus className="size-3" />
-                    </button>
-                  </div>
-                  <div className="mt-1 space-y-1">
-                    {doDia.map((item) => {
-                      const et = ETAPAS_CONTEUDO.find((e) => e.id === item.etapa);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          draggable
-                          onDragStart={() => setArrastandoId(item.id)}
-                          onClick={() => setAbertoId(item.id)}
-                          className="w-full truncate rounded px-1.5 py-1 text-left text-[10px] font-semibold text-white transition-opacity hover:opacity-90"
-                          style={{ backgroundColor: et?.cor ?? "#3b82f6" }}
-                        >
-                          {item.cliente_nome ? `${item.cliente_nome.split(" ")[0]} · ` : ""}
-                          {item.titulo}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── VISÃO 3: SIMULADOR DE GRID DO INSTAGRAM (3×N) ───────────── */}
       {visao === "grid" && (
