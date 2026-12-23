@@ -19,21 +19,38 @@ import { brl, cn } from "@/lib/utils";
 import type { Lancamento } from "@/lib/financeiro";
 import type { LancamentoExtraido } from "@/app/api/financeiro/importar-documento/route";
 import { importarLancamentosEmLote, type DadosLancamento } from "./acoes";
-import type { Categoria } from "./lancamentos";
+import {
+  aoEscolherCategoria,
+  aoEscolherClassificacao,
+  type Categoria,
+  type Classificacao,
+} from "@/lib/plano-contas";
+import {
+  OpcoesCategoria,
+  SelecaoCategoria,
+  SelecaoClassificacao,
+  type PedidoCriar,
+} from "./plano-contas";
 
 type ItemEditavel = LancamentoExtraido & {
   _id: string;
   selecionado: boolean;
+  /* Só da tela: o que se grava é a categoria, e a classificação vem dela. */
+  classificacao_id: string | null;
 };
 
 export function ModalImportarExtrato({
   clientes,
   categorias,
+  classificacoes,
+  aoPedirCriar,
   aoFechar,
   aoImportar,
 }: {
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
+  classificacoes: Classificacao[];
+  aoPedirCriar: (p: PedidoCriar) => void;
   aoFechar: () => void;
   aoImportar: (novos: Lancamento[]) => void;
 }) {
@@ -45,6 +62,7 @@ export function ModalImportarExtrato({
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
   const [origemLeitura, setOrigemLeitura] = useState<"gemini" | "ofx" | null>(null);
   const [itens, setItens] = useState<ItemEditavel[]>([]);
+  const [categoriaEmLote, setCategoriaEmLote] = useState("");
 
   async function processarArquivo(arquivo: File) {
     setErro(null);
@@ -85,6 +103,8 @@ export function ModalImportarExtrato({
           ...l,
           _id: `imp-${Date.now()}-${idx}`,
           selecionado: true,
+          classificacao_id:
+            categorias.find((c) => c.id === l.categoria_id)?.classificacao_id ?? null,
         })),
       );
       toast.success(
@@ -109,9 +129,19 @@ export function ModalImportarExtrato({
         if (campo === "status") {
           prox.pago_em = valor === "pago" ? prox.vencimento : null;
         }
+        /* Receita e despesa têm listas próprias: a categoria antiga não
+           existe no outro tipo e seguiria gravada sem aparecer na tela. */
+        if (campo === "tipo" && valor !== it.tipo) {
+          prox.categoria_id = null;
+          prox.classificacao_id = null;
+        }
         return prox;
       }),
     );
+  }
+
+  function marcar(id: string, m: Pick<ItemEditavel, "categoria_id" | "classificacao_id">) {
+    setItens((prev) => prev.map((it) => (it._id === id ? { ...it, ...m } : it)));
   }
 
   function removerItem(id: string) {
@@ -119,6 +149,26 @@ export function ModalImportarExtrato({
   }
 
   const selecionados = useMemo(() => itens.filter((i) => i.selecionado), [itens]);
+
+  /* Classificação sozinha não é gravada: avisa antes, em vez de sumir depois. */
+  const semCategoria = selecionados.filter((i) => i.classificacao_id && !i.categoria_id).length;
+
+  const catDoLote = categorias.find((c) => c.id === categoriaEmLote);
+  const alvosDoLote = catDoLote ? selecionados.filter((i) => i.tipo === catDoLote.tipo).length : 0;
+
+  function aplicarEmLote() {
+    if (!catDoLote) return;
+    setItens((prev) =>
+      prev.map((it) =>
+        it.selecionado && it.tipo === catDoLote.tipo
+          ? { ...it, categoria_id: catDoLote.id, classificacao_id: catDoLote.classificacao_id }
+          : it,
+      ),
+    );
+    toast.success(
+      `"${catDoLote.nome}" aplicada a ${alvosDoLote} ${alvosDoLote === 1 ? "linha" : "linhas"}.`,
+    );
+  }
 
   const totais = useMemo(() => {
     let receitas = 0;
@@ -201,7 +251,7 @@ export function ModalImportarExtrato({
         role="dialog"
         aria-modal="true"
         aria-label="Importar extratos, PDFs e fotos com IA"
-        className="cartao-vidro my-auto flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl"
+        className="cartao-vidro my-auto flex max-h-[90vh] w-full max-w-[88rem] flex-col overflow-hidden rounded-2xl"
       >
         {/* Cabeçalho */}
         <div className="flex items-center justify-between gap-3 border-b border-borda px-6 py-4">
@@ -354,12 +404,42 @@ export function ModalImportarExtrato({
                 </button>
               </div>
 
+              {/* Categoria para várias linhas de uma vez */}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-grafite">
+                <label htmlFor="categoria-lote" className="font-semibold">
+                  Aplicar categoria às linhas marcadas:
+                </label>
+                <select
+                  id="categoria-lote"
+                  value={catDoLote ? categoriaEmLote : ""}
+                  onChange={(e) => setCategoriaEmLote(e.target.value)}
+                  className="foco-anel h-8 w-60 rounded-lg border border-borda bg-carta px-2 text-xs text-tinta"
+                >
+                  <option value="">Escolha a categoria…</option>
+                  <option disabled>── Despesas ──</option>
+                  <OpcoesCategoria categorias={categorias} classificacoes={classificacoes} tipo="despesa" />
+                  <option disabled>── Receitas ──</option>
+                  <OpcoesCategoria categorias={categorias} classificacoes={classificacoes} tipo="receita" />
+                </select>
+                <Botao
+                  type="button"
+                  tamanho="sm"
+                  variante="contorno"
+                  onClick={aplicarEmLote}
+                  disabled={!alvosDoLote}
+                >
+                  {catDoLote
+                    ? `Aplicar a ${alvosDoLote} ${catDoLote.tipo}${alvosDoLote === 1 ? "" : "s"}`
+                    : "Aplicar"}
+                </Botao>
+              </div>
+
               {/* Tabela editável de revisão */}
               <div className="overflow-x-auto rounded-xl border border-borda">
-                <table className="w-full min-w-[820px] text-left text-xs">
+                <table className="w-full min-w-[1080px] table-fixed text-left text-xs">
                   <thead className="border-b border-borda bg-nevoa/90 text-[10.5px] font-bold text-cinza uppercase">
                     <tr>
-                      <th className="w-9 px-3 py-2.5 text-center">
+                      <th className="w-11 px-3 py-2.5 text-center">
                         <input
                           type="checkbox"
                           checked={selecionados.length === itens.length && itens.length > 0}
@@ -376,9 +456,9 @@ export function ModalImportarExtrato({
                       <th className="w-32 px-2 py-2.5">Data</th>
                       <th className="w-28 px-2 py-2.5">Valor (R$)</th>
                       <th className="w-28 px-2 py-2.5">Status</th>
-                      <th className="w-40 px-2 py-2.5">Cliente</th>
-                      <th className="w-40 px-2 py-2.5">Categoria</th>
-                      <th className="w-9 px-2 py-2.5" />
+                      <th className="w-44 px-2 py-2.5">Classificação</th>
+                      <th className="w-44 px-2 py-2.5">Categoria</th>
+                      <th className="w-11 px-2 py-2.5" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-borda/70">
@@ -415,11 +495,33 @@ export function ModalImportarExtrato({
                           </select>
                         </td>
                         <td className="px-2 py-2">
-                          <input
+                          <textarea
+                            rows={2}
+                            aria-label="Descrição"
+                            title={it.descricao}
                             value={it.descricao}
-                            onChange={(e) => atualizarItem(it._id, "descricao", e.target.value)}
-                            className="h-8 w-full rounded-lg border border-borda bg-carta px-2.5 text-xs text-tinta"
+                            maxLength={200}
+                            onChange={(e) =>
+                              atualizarItem(it._id, "descricao", e.target.value.replace(/\s*\n\s*/g, " "))
+                            }
+                            className="foco-anel block w-full resize-none rounded-lg border border-borda bg-carta px-2.5 py-1.5 text-xs leading-snug text-tinta"
                           />
+                          {it.cliente_id && (
+                            <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-nevoa px-2 py-0.5 text-[11px] text-grafite">
+                              <span className="truncate">
+                                Cliente: {clientes.find((c) => c.id === it.cliente_id)?.nome ?? "reconhecido"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => atualizarItem(it._id, "cliente_id", null)}
+                                aria-label="Desvincular cliente"
+                                title="Desvincular cliente"
+                                className="foco-anel rounded-full p-0.5 text-cinza hover:text-perigo"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </span>
+                          )}
                         </td>
                         <td className="px-2 py-2">
                           <input
@@ -460,38 +562,47 @@ export function ModalImportarExtrato({
                           </select>
                         </td>
                         <td className="px-2 py-2">
-                          <select
-                            value={it.cliente_id ?? ""}
-                            onChange={(e) =>
-                              atualizarItem(it._id, "cliente_id", e.target.value || null)
+                          <SelecaoClassificacao
+                            valor={it.classificacao_id}
+                            tipo={it.tipo}
+                            classificacoes={classificacoes}
+                            aoMudar={(id) => marcar(it._id, aoEscolherClassificacao(it, id, categorias))}
+                            aoPedirCriar={() =>
+                              aoPedirCriar({
+                                alvo: "classificacao",
+                                tipo: it.tipo,
+                                aoCriar: (novo) =>
+                                  marcar(it._id, { classificacao_id: novo.id, categoria_id: null }),
+                              })
                             }
-                            className="h-8 w-full rounded-lg border border-borda bg-carta px-2 text-xs text-tinta"
-                          >
-                            <option value="">Sem cliente</option>
-                            {clientes.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.nome}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </td>
                         <td className="px-2 py-2">
-                          <select
-                            value={it.categoria_id ?? ""}
-                            onChange={(e) =>
-                              atualizarItem(it._id, "categoria_id", e.target.value || null)
+                          <SelecaoCategoria
+                            valor={it.categoria_id}
+                            tipo={it.tipo}
+                            classificacaoId={it.classificacao_id}
+                            categorias={categorias}
+                            classificacoes={classificacoes}
+                            aoMudar={(id) => marcar(it._id, aoEscolherCategoria(it, id, categorias))}
+                            aoPedirCriar={() =>
+                              aoPedirCriar({
+                                alvo: "categoria",
+                                tipo: it.tipo,
+                                classificacaoId: it.classificacao_id,
+                                aoCriar: (nova) =>
+                                  marcar(it._id, {
+                                    classificacao_id: nova.classificacao_id,
+                                    categoria_id: nova.id,
+                                  }),
+                              })
                             }
-                            className="h-8 w-full rounded-lg border border-borda bg-carta px-2 text-xs text-tinta"
-                          >
-                            <option value="">Sem categoria</option>
-                            {categorias
-                              .filter((c) => c.tipo === it.tipo)
-                              .map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.nome}
-                                </option>
-                              ))}
-                          </select>
+                            className={
+                              it.selecionado && it.classificacao_id && !it.categoria_id
+                                ? "border-alerta"
+                                : undefined
+                            }
+                          />
                         </td>
                         <td className="px-2 py-2 text-center">
                           <button
@@ -518,6 +629,13 @@ export function ModalImportarExtrato({
             {itens.length > 0
               ? `${selecionados.length} de ${itens.length} selecionados para lançar`
               : "Dica: tire foto de notas/comprovantes Pix ou exporte o extrato PDF/OFX do Asaas."}
+            {semCategoria > 0 && (
+              <strong className="ml-2 font-semibold text-alerta">
+                {semCategoria === 1
+                  ? "1 linha tem classificação, mas falta a categoria: a classificação não será salva."
+                  : `${semCategoria} linhas têm classificação, mas falta a categoria: a classificação não será salva.`}
+              </strong>
+            )}
           </span>
           <div className="flex items-center gap-2">
             <Botao type="button" variante="contorno" tamanho="sm" onClick={aoFechar} disabled={salvando}>

@@ -6,7 +6,7 @@ import { Selecao } from "@/components/ui/campo";
 import { brl, cn } from "@/lib/utils";
 import { FORMAS_PAGAMENTO, ROTULO_FORMA, STATUS_LANCAMENTO } from "@/lib/rotulos";
 import { limitesDoMes } from "@/lib/resumo";
-import type { Categoria } from "./lancamentos";
+import { agrupar, type Categoria, type Classificacao } from "@/lib/plano-contas";
 
 /**
  * O recorte que a tela do financeiro está mostrando.
@@ -25,6 +25,7 @@ export type Recorte = {
   tipo: string;
   status: string;
   clienteId: string;
+  /** id da categoria, "todos", "sem" ou `cls:<id>` para a classificação inteira. */
   categoriaId: string;
   forma: string;
   valorMin: string;
@@ -157,6 +158,7 @@ export function BarraFiltros({
   aoMudar,
   clientes,
   categorias,
+  classificacoes,
   encontrados,
   resumoFiltro,
   acao,
@@ -165,6 +167,7 @@ export function BarraFiltros({
   aoMudar: (r: Recorte) => void;
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
+  classificacoes: Classificacao[];
   encontrados: number;
   resumoFiltro?: ResumoFiltro;
   acao?: React.ReactNode;
@@ -173,10 +176,17 @@ export function BarraFiltros({
 
   /* As categorias seguem o tipo escolhido: com "Receitas" na tela, oferecer
      "Aluguel do escritório" só gera recorte vazio. */
-  const categoriasVisiveis = useMemo(
+  const grupos = useMemo(
     () =>
-      recorte.tipo === "todos" ? categorias : categorias.filter((c) => c.tipo === recorte.tipo),
-    [categorias, recorte.tipo],
+      (recorte.tipo === "todos" ? ["despesa", "receita"] : [recorte.tipo]).flatMap((t) =>
+        agrupar(categorias, classificacoes, t).map((g) => ({
+          ...g,
+          chave: `${t}:${g.id ?? "soltas"}`,
+          /* As soltas existem nos dois tipos; o sufixo diz de qual são. */
+          rotulo: g.id ? g.nome : `${g.nome} (${t}s)`,
+        })),
+      ),
+    [categorias, classificacoes, recorte.tipo],
   );
 
   const mudar = (campo: keyof Recorte, valor: string) => {
@@ -189,7 +199,9 @@ export function BarraFiltros({
       novo.ate = "";
     }
     if (campo === "tipo" && valor !== "todos") {
-      const cat = categorias.find((c) => c.id === novo.categoriaId);
+      const cat =
+        categorias.find((c) => c.id === novo.categoriaId) ??
+        classificacoes.find((c) => `cls:${c.id}` === novo.categoriaId);
       if (cat && cat.tipo !== valor) novo.categoriaId = "todos";
     }
     aoMudar(novo);
@@ -303,10 +315,15 @@ export function BarraFiltros({
         >
           <option value="todos">Todas as categorias</option>
           <option value="sem">Sem categoria</option>
-          {categoriasVisiveis.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
+          {grupos.map((g) => (
+            <optgroup key={g.chave} label={g.rotulo} className="bg-carta text-tinta">
+              {g.id && <option value={`cls:${g.id}`}>Tudo em {g.nome}</option>}
+              {g.categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </Selecao>
       </div>

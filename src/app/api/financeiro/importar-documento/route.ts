@@ -165,7 +165,7 @@ export async function POST(req: Request) {
       .select("id, nome, tipo")
       .eq("organizacao_id", organizacaoId)
       .order("nome", { ascending: true })
-      .limit(100),
+      .limit(500),
   ]);
 
   const clientes = (cliRows ?? []) as { id: string; nome: string; status: string }[];

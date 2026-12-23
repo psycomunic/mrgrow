@@ -195,58 +195,6 @@ export async function excluirLancamento(id: string): Promise<Resultado> {
   }
 }
 
-export type ResultadoCategoria = Resultado & {
-  categoria?: { id: string; nome: string; tipo: string };
-};
-
-export async function criarCategoriaFinanceira(dados: {
-  nome: string;
-  tipo: "receita" | "despesa";
-}): Promise<ResultadoCategoria> {
-  const nome = dados.nome.trim();
-  if (nome.length < 2) return { ok: false, demo: false, erro: "Informe o nome da categoria." };
-  if (nome.length > 80) return { ok: false, demo: false, erro: "Nome muito longo." };
-  if (!TIPOS.includes(dados.tipo)) return { ok: false, demo: false, erro: "Tipo inválido." };
-
-  const ctx = await contextoDeAcao("financeiro", "criar");
-  if (ctx.estado === "demo") {
-    return {
-      ok: true,
-      demo: true,
-      categoria: { id: `demo-${Date.now()}`, nome, tipo: dados.tipo },
-    };
-  }
-  if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
-
-  try {
-    const { data, error } = await ctx.db
-      .from("categorias_financeiras")
-      .insert({
-        organizacao_id: ctx.sessao.organizacaoId,
-        nome,
-        tipo: dados.tipo,
-      })
-      .select("id, nome, tipo")
-      .single();
-
-    if (error) {
-      if (error.code === "23505") {
-        return { ok: false, demo: false, erro: "Já existe uma categoria com este nome." };
-      }
-      return falha("criarCategoriaFinanceira", error, "Não foi possível criar a categoria.");
-    }
-
-    revalidatePath("/painel/financeiro");
-    return {
-      ok: true,
-      demo: false,
-      categoria: data as { id: string; nome: string; tipo: string },
-    };
-  } catch (e) {
-    return falha("criarCategoriaFinanceira", e, "Não foi possível criar a categoria.");
-  }
-}
-
 export type ResultadoImportacaoLote = Resultado & {
   quantidade?: number;
   ids?: string[];
@@ -277,6 +225,37 @@ export async function importarLancamentosEmLote(
   if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
 
   try {
+    /* As FKs chegam do navegador: categoria e cliente precisam ser desta
+       organização, e a categoria do mesmo tipo da linha. */
+    const { data: cats, error: erroCats } = await ctx.db
+      .from("categorias_financeiras")
+      .select("id, tipo")
+      .eq("organizacao_id", ctx.sessao.organizacaoId);
+    if (erroCats) {
+      return falha("importarLancamentosEmLote/categorias", erroCats, "Não foi possível conferir as categorias.");
+    }
+    const tipoDaCategoria = new Map(
+      ((cats ?? []) as { id: string; tipo: string }[]).map((c) => [c.id, c.tipo]),
+    );
+    const invalida = itens.findIndex(
+      (d) => d.categoria_id && tipoDaCategoria.get(d.categoria_id) !== d.tipo,
+    );
+    if (invalida >= 0) {
+      return {
+        ok: false,
+        demo: false,
+        erro: `Linha ${invalida + 1}: a categoria não existe mais ou é de outro tipo. Escolha outra.`,
+      };
+    }
+
+    const idsClientes = [...new Set(itens.map((d) => d.cliente_id).filter((x) => x !== null))];
+    const clientesOk = await Promise.all(
+      idsClientes.map((id) => fkDaOrganizacao(ctx.db, "clientes", id, ctx.sessao.organizacaoId)),
+    );
+    if (clientesOk.includes(false)) {
+      return { ok: false, demo: false, erro: "Um dos clientes reconhecidos não foi encontrado." };
+    }
+
     const linhas = itens.map((d) => ({
       organizacao_id: ctx.sessao.organizacaoId,
       ...paraBanco(d),

@@ -57,7 +57,6 @@ import { ModalImportarExtrato } from "./importar-extrato";
 import { hoje } from "@/lib/tempo";
 import {
   criarLancamento,
-  criarCategoriaFinanceira,
   atualizarLancamento,
   excluirLancamento,
   marcarPago,
@@ -65,6 +64,23 @@ import {
 } from "./acoes";
 import { FORMAS_PAGAMENTO, ROTULO_FORMA } from "@/lib/rotulos";
 import type { Lancamento } from "@/lib/financeiro";
+import {
+  aoEscolherCategoria,
+  aoEscolherClassificacao,
+  comItem,
+  nomeDaClassificacao,
+  SEM_CLASSIFICACAO,
+  type Categoria,
+  type Classificacao,
+} from "@/lib/plano-contas";
+import { trocarCategoria } from "./acoes-plano";
+import {
+  DialogoCriar,
+  PlanoDeContas,
+  SelecaoCategoria,
+  SelecaoClassificacao,
+  type PedidoCriar,
+} from "./plano-contas";
 
 const BARRA: Record<string, string> = {
   pago: "bg-sucesso",
@@ -128,23 +144,22 @@ function mesDe(iso: string) {
   return m ? `${m[1]}-${m[2]}` : "";
 }
 
-export type Categoria = { id: string; nome: string; tipo: string };
-
 export function Lancamentos({
   lancamentos: iniciais,
   clientes,
   categorias: categoriasIniciais,
+  classificacoes: classificacoesIniciais,
 }: {
   lancamentos: Lancamento[];
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
+  classificacoes: Classificacao[];
 }) {
   const [lancamentos, setLancamentos] = useState(iniciais);
   const [categorias, setCategorias] = useState(categoriasIniciais);
-  const [criandoCategoria, setCriandoCategoria] = useState(false);
-  const [novaCatNome, setNovaCatNome] = useState("");
-  const [novaCatTipo, setNovaCatTipo] = useState<"receita" | "despesa">("despesa");
-  const [salvandoCat, setSalvandoCat] = useState(false);
+  const [classificacoes, setClassificacoes] = useState(classificacoesIniciais);
+  const [planoAberto, setPlanoAberto] = useState(false);
+  const [pedidoCriar, setPedidoCriar] = useState<PedidoCriar | null>(null);
   const [abaFinanceiro, setAbaFinanceiro] = useState<"geral" | "mensal" | "clientes">("geral");
   const [doServidor, setDoServidor] = useState(iniciais);
   const [recorte, setRecorte] = useState<Recorte>(RECORTE_PADRAO);
@@ -188,6 +203,8 @@ export function Lancamentos({
   if (iniciais !== doServidor) {
     setDoServidor(iniciais);
     setLancamentos(iniciais);
+    setCategorias(categoriasIniciais);
+    setClassificacoes(classificacoesIniciais);
   }
 
   /* Corte do período em texto: comparar "2026-08-26" >= "2026-06-01" resolve
@@ -204,7 +221,23 @@ export function Lancamentos({
     [lancamentos, janela],
   );
 
+  /* Lida do plano de contas, e não gravada no lançamento: mover uma
+     categoria de classificação reorganiza o histórico inteiro. */
+  const classeDe = useMemo(() => {
+    const mapa = new Map(
+      categorias.map((c) => [c.id, nomeDaClassificacao(c.id, categorias, classificacoes)]),
+    );
+    return (l: Lancamento) => (l.categoria_id ? (mapa.get(l.categoria_id) ?? null) : null);
+  }, [categorias, classificacoes]);
+
   const visiveis = useMemo(() => {
+    const daClasse = recorte.categoriaId.startsWith("cls:")
+      ? new Set(
+          categorias
+            .filter((c) => `cls:${c.classificacao_id}` === recorte.categoriaId)
+            .map((c) => c.id),
+        )
+      : null;
     const termo = slugificar(recorte.busca.trim());
 
     const filtrados = noPeriodo.filter((l) => {
@@ -219,7 +252,9 @@ export function Lancamentos({
       )
         return false;
       if (recorte.categoriaId === "sem" && l.categoria_id) return false;
+      if (daClasse && !(l.categoria_id && daClasse.has(l.categoria_id))) return false;
       if (
+        !daClasse &&
         recorte.categoriaId !== "todos" &&
         recorte.categoriaId !== "sem" &&
         l.categoria_id !== recorte.categoriaId
@@ -237,7 +272,7 @@ export function Lancamentos({
       }
       if (termo) {
         const alvo = slugificar(
-          `${l.descricao} ${l.cliente ?? ""} ${l.categoria ?? ""}`,
+          `${l.descricao} ${l.cliente ?? ""} ${l.categoria ?? ""} ${classeDe(l) ?? ""}`,
         );
         if (!alvo.includes(termo)) return false;
       }
@@ -267,7 +302,7 @@ export function Lancamentos({
         ordenado.sort((a, b) => b.vencimento.localeCompare(a.vencimento));
     }
     return ordenado;
-  }, [noPeriodo, recorte]);
+  }, [noPeriodo, recorte, categorias, classeDe]);
 
   /* Volta ao topo da paginação a cada troca de recorte: manter a página 4
      depois de filtrar mostra uma tabela vazia num recorte que tem linhas. */
@@ -388,25 +423,31 @@ export function Lancamentos({
       (l) => l.tipo === "despesa" && l.status !== "cancelado",
     );
     const total = despesas.reduce((s, l) => s + l.valor, 0);
-    if (!total)
-      return {
-        total: 0,
-        itens: [] as { nome: string; valor: number; parte: number }[],
-      };
-
-    const mapa = new Map<string, number>();
+    const mapa = new Map<string, { valor: number; itens: Map<string, number> }>();
     for (const l of despesas) {
-      const k = l.categoria ?? "Sem categoria";
-      mapa.set(k, (mapa.get(k) ?? 0) + l.valor);
+      const classe = classeDe(l) ?? SEM_CLASSIFICACAO;
+      const g = mapa.get(classe) ?? { valor: 0, itens: new Map<string, number>() };
+      const cat = l.categoria ?? "Sem categoria";
+      g.valor += l.valor;
+      g.itens.set(cat, (g.itens.get(cat) ?? 0) + l.valor);
+      mapa.set(classe, g);
     }
 
+    const fatia = ([nome, valor]: [string, number]) => ({
+      nome,
+      valor,
+      parte: total ? valor / total : 0,
+    });
     return {
       total,
-      itens: [...mapa.entries()]
-        .map(([nome, valor]) => ({ nome, valor, parte: valor / total }))
-        .sort((a, b) => b.valor - a.valor),
+      grupos: [...mapa.entries()]
+        .map(([nome, g]) => ({
+          ...fatia([nome, g.valor]),
+          itens: [...g.itens.entries()].map(fatia).sort((x, y) => y.valor - x.valor),
+        }))
+        .sort((x, y) => y.valor - x.valor),
     };
-  }, [visiveis]);
+  }, [visiveis, classeDe]);
 
   /**
    * A tabela, já pronta para desenhar.
@@ -431,7 +472,8 @@ export function Lancamentos({
 
     const mapa = new Map<string, Lancamento[]>();
     for (const l of visiveis) {
-      const k = l.categoria ?? "Sem categoria";
+      const classe = classeDe(l);
+      const k = `${classe ? `${classe} › ` : ""}${l.categoria ?? "Sem categoria"}`;
       const atual = mapa.get(k);
       if (atual) atual.push(l);
       else mapa.set(k, [l]);
@@ -459,7 +501,7 @@ export function Lancamentos({
       resta -= Math.min(resta, b.itens.length);
     }
     return saida;
-  }, [visiveis, agrupado, mostrando]);
+  }, [visiveis, agrupado, mostrando, classeDe]);
 
   /* Recebiveis por situacao: onde o dinheiro a receber esta parado. */
   const recebiveis = useMemo(() => {
@@ -517,6 +559,7 @@ export function Lancamentos({
       "Tipo",
       "Descrição",
       "Cliente",
+      "Classificação",
       "Categoria",
       "Competência",
       "Vencimento",
@@ -535,6 +578,7 @@ export function Lancamentos({
         l.tipo === "receita" ? "Receita" : "Despesa",
         l.descricao,
         l.cliente ?? "Agência",
+        classeDe(l) ?? "",
         l.categoria ?? "",
         l.competencia,
         l.vencimento,
@@ -631,22 +675,16 @@ export function Lancamentos({
 
   const pctRecebido = kpis.previsto > 0 ? Math.min(100, Math.round((kpis.recebido / kpis.previsto) * 100)) : 0;
 
-  async function salvarNovaCategoria(e: React.FormEvent) {
-    e.preventDefault();
-    if (!novaCatNome.trim()) return;
-    setSalvandoCat(true);
-    try {
-      const r = await criarCategoriaFinanceira({ nome: novaCatNome, tipo: novaCatTipo });
-      if (!r.ok || !r.categoria) {
-        toast.error(r.erro ?? "Não foi possível criar a categoria.");
-        return;
-      }
-      setCategorias((prev) => [...prev, r.categoria!].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
-      setNovaCatNome("");
-      setCriandoCategoria(false);
-      toast.success(`Categoria "${r.categoria.nome}" criada!`);
-    } finally {
-      setSalvandoCat(false);
+  async function mudarCategoria(l: Lancamento, categoriaId: string | null, nome?: string) {
+    const aplicar = (id: string | null, rotulo: string | null) =>
+      setLancamentos((x) =>
+        x.map((i) => (i.id === l.id ? { ...i, categoria_id: id, categoria: rotulo } : i)),
+      );
+    aplicar(categoriaId, nome ?? categorias.find((c) => c.id === categoriaId)?.nome ?? null);
+    const r = await trocarCategoria(l.id, l.tipo, categoriaId);
+    if (!r.ok) {
+      aplicar(l.categoria_id, l.categoria);
+      toast.error(r.erro ?? "Não foi possível trocar a categoria.");
     }
   }
 
@@ -754,11 +792,11 @@ export function Lancamentos({
             </button>
             <button
               type="button"
-              onClick={() => setCriandoCategoria(true)}
+              onClick={() => setPlanoAberto(true)}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-borda-forte bg-nevoa/80 px-3.5 text-xs font-semibold text-grafite transition-all hover:border-mrg-400/35 hover:bg-nevoa-2 hover:text-tinta"
             >
               <Tag className="size-3.5" />
-              Nova categoria
+              Plano de contas
             </button>
             <Botao tamanho="sm" onClick={() => setCriando(true)} className="h-9 rounded-xl shadow-[0_8px_24px_-8px_rgba(22,104,245,0.75)]">
               <Plus className="size-4" />
@@ -1293,7 +1331,7 @@ export function Lancamentos({
         </div>
       </section>
 
-      {porCategoria.itens.length > 0 && (
+      {porCategoria.total > 0 && (
         <section className="cartao-vidro rounded-2xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -1301,7 +1339,7 @@ export function Lancamentos({
                 Para onde vai o dinheiro
               </h2>
               <p className="mt-0.5 text-xs text-cinza">
-                Despesas do recorte, por categoria
+                Despesas do recorte, por classificação e categoria
               </p>
             </div>
             <p className="font-display text-sm font-bold tabular-nums text-perigo">
@@ -1309,29 +1347,47 @@ export function Lancamentos({
             </p>
           </div>
 
-          <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            {porCategoria.itens.map((c) => (
-              <li key={c.nome}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-[13px] text-grafite">
-                    {c.nome}
-                  </span>
-                  <span className="shrink-0 text-[13px] tabular-nums text-cinza">
-                    {brl(c.valor)}
-                    <span className="ml-2 inline-block w-9 text-right text-cinza-claro">
-                      {Math.round(c.parte * 100)}%
+          <div className="mt-4 space-y-5">
+            {porCategoria.grupos.map((g) => (
+              <div key={g.nome}>
+                {/* Sem nenhuma classificação criada, o título só repetiria o total. */}
+                {(porCategoria.grupos.length > 1 || g.nome !== SEM_CLASSIFICACAO) && (
+                  <div className="flex items-baseline justify-between gap-3 border-b border-borda pb-1.5 text-[13px] font-bold text-tinta">
+                    <span className="min-w-0 truncate">{g.nome}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {brl(g.valor)}
+                      <span className="ml-2 inline-block w-9 text-right text-cinza">
+                        {Math.round(g.parte * 100)}%
+                      </span>
                     </span>
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-nevoa-2">
-                  <div
-                    className="h-full rounded-full bg-perigo"
-                    style={{ width: `${Math.max(c.parte * 100, 1)}%` }}
-                  />
-                </div>
-              </li>
+                  </div>
+                )}
+                <ul className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                  {g.itens.map((c) => (
+                    <li key={c.nome}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-[13px] text-grafite">
+                          {c.nome}
+                        </span>
+                        <span className="shrink-0 text-[13px] tabular-nums text-cinza">
+                          {brl(c.valor)}
+                          <span className="ml-2 inline-block w-9 text-right text-cinza-claro">
+                            {Math.round(c.parte * 100)}%
+                          </span>
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-nevoa-2">
+                        <div
+                          className="h-full rounded-full bg-perigo"
+                          style={{ width: `${Math.max(c.parte * 100, 1)}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
 
@@ -1379,6 +1435,7 @@ export function Lancamentos({
           aoMudar={setRecorte}
           clientes={clientes}
           categorias={categorias}
+          classificacoes={classificacoes}
           encontrados={visiveis.length}
           resumoFiltro={resumoFiltrado}
         />
@@ -1452,13 +1509,22 @@ export function Lancamentos({
                       {l.cliente ?? "Agência"}
                     </Celula>
                     <Celula className="text-cinza">
-                      {l.categoria ? (
-                        <span className="rounded-full bg-nevoa px-2 py-0.5 text-[11px]">
-                          {l.categoria}
-                        </span>
-                      ) : (
-                        <span className="text-cinza-claro">—</span>
-                      )}
+                      <SelecaoCategoria
+                        rotulo={`Categoria de ${l.descricao}`}
+                        valor={l.categoria_id}
+                        tipo={l.tipo}
+                        categorias={categorias}
+                        classificacoes={classificacoes}
+                        aoMudar={(id) => mudarCategoria(l, id)}
+                        aoPedirCriar={() =>
+                          setPedidoCriar({
+                            alvo: "categoria",
+                            tipo: l.tipo,
+                            aoCriar: (nova) => mudarCategoria(l, nova.id, nova.nome),
+                          })
+                        }
+                        className="w-44"
+                      />
                     </Celula>
                     <Celula className="text-cinza">
                       {dataCompleta(l.vencimento)}
@@ -1547,60 +1613,6 @@ export function Lancamentos({
       </>
       )}
 
-      {criandoCategoria && (
-        <Sobreposicao onClick={() => setCriandoCategoria(false)}>
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="cartao w-full max-w-md space-y-4 p-6"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display text-base font-bold text-tinta">
-                  Nova categoria personalizada
-                </h3>
-                <p className="mt-0.5 text-xs text-cinza">
-                  Classifique receitas e despesas exatamente como no seu controle financeiro.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCriandoCategoria(false)}
-                className="text-cinza hover:text-tinta"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <form onSubmit={salvarNovaCategoria} className="space-y-4">
-              <Campo rotulo="Nome da categoria">
-                <Entrada
-                  required
-                  value={novaCatNome}
-                  onChange={(e) => setNovaCatNome(e.target.value)}
-                  placeholder="Ex.: Mentoria CMC, Tráfego pago, Ferramentas IA…"
-                />
-              </Campo>
-              <Campo rotulo="Tipo">
-                <Selecao
-                  value={novaCatTipo}
-                  onChange={(e) => setNovaCatTipo(e.target.value as "receita" | "despesa")}
-                >
-                  <option value="despesa">Despesa</option>
-                  <option value="receita">Receita</option>
-                </Selecao>
-              </Campo>
-              <div className="flex justify-end gap-2 pt-2">
-                <Botao type="button" variante="contorno" onClick={() => setCriandoCategoria(false)}>
-                  Cancelar
-                </Botao>
-                <Botao type="submit" disabled={salvandoCat}>
-                  {salvandoCat ? "Salvando…" : "Criar categoria"}
-                </Botao>
-              </div>
-            </form>
-          </div>
-        </Sobreposicao>
-      )}
-
       {baixando && (
         <ConfirmarBaixa
           lancamento={baixando}
@@ -1613,6 +1625,8 @@ export function Lancamentos({
         <ModalImportarExtrato
           clientes={clientes}
           categorias={categorias}
+          classificacoes={classificacoes}
+          aoPedirCriar={setPedidoCriar}
           aoFechar={() => setImportandoExtrato(false)}
           aoImportar={(novos) => setLancamentos((x) => [...novos, ...x])}
         />
@@ -1622,6 +1636,8 @@ export function Lancamentos({
         <Dialogo
           clientes={clientes}
           categorias={categorias}
+          classificacoes={classificacoes}
+          aoPedirCriar={setPedidoCriar}
           aoFechar={() => setCriando(false)}
           aoSalvar={(l) => setLancamentos((x) => [l, ...x])}
         />
@@ -1630,11 +1646,55 @@ export function Lancamentos({
         <Dialogo
           clientes={clientes}
           categorias={categorias}
+          classificacoes={classificacoes}
+          aoPedirCriar={setPedidoCriar}
           lancamento={editando}
           aoFechar={() => setEditando(null)}
           aoSalvar={(l) =>
             setLancamentos((x) => x.map((i) => (i.id === l.id ? l : i)))
           }
+        />
+      )}
+
+      {planoAberto && (
+        <PlanoDeContas
+          categorias={categorias}
+          classificacoes={classificacoes}
+          aoFechar={() => setPlanoAberto(false)}
+          aoPedirCriar={setPedidoCriar}
+          aoMudarClassificacao={(c) => setClassificacoes((x) => comItem(x, c))}
+          aoMudarCategoria={(c) => {
+            setCategorias((x) => comItem(x, c));
+            setLancamentos((x) =>
+              x.map((l) => (l.categoria_id === c.id ? { ...l, categoria: c.nome } : l)),
+            );
+          }}
+          aoExcluirClassificacao={(id) => {
+            setClassificacoes((x) => x.filter((c) => c.id !== id));
+            setCategorias((x) =>
+              x.map((c) => (c.classificacao_id === id ? { ...c, classificacao_id: null } : c)),
+            );
+          }}
+          aoExcluirCategoria={(id, destino) => {
+            const nome = categorias.find((c) => c.id === destino)?.nome ?? null;
+            setCategorias((x) => x.filter((c) => c.id !== id));
+            setLancamentos((x) =>
+              x.map((l) =>
+                l.categoria_id === id ? { ...l, categoria_id: destino, categoria: nome } : l,
+              ),
+            );
+          }}
+        />
+      )}
+
+      {/* Por último: abre por cima de quem pediu. */}
+      {pedidoCriar && (
+        <DialogoCriar
+          pedido={pedidoCriar}
+          classificacoes={classificacoes}
+          aoFechar={() => setPedidoCriar(null)}
+          aoCriarClassificacao={(c) => setClassificacoes((x) => comItem(x, c))}
+          aoCriarCategoria={(c) => setCategorias((x) => comItem(x, c))}
         />
       )}
     </>
@@ -1668,12 +1728,16 @@ function Acao({
 function Dialogo({
   clientes,
   categorias,
+  classificacoes,
+  aoPedirCriar,
   lancamento,
   aoFechar,
   aoSalvar,
 }: {
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
+  classificacoes: Classificacao[];
+  aoPedirCriar: (p: PedidoCriar) => void;
   lancamento?: Lancamento;
   aoFechar: () => void;
   aoSalvar: (l: Lancamento) => void;
@@ -1696,6 +1760,18 @@ function Dialogo({
         }
       : null,
   );
+  const [classificacaoId, setClassificacaoId] = useState<string | null>(
+    () => categorias.find((c) => c.id === lancamento?.categoria_id)?.classificacao_id ?? null,
+  );
+  const marcacao = {
+    tipo: d.tipo,
+    classificacao_id: classificacaoId,
+    categoria_id: d.categoria_id,
+  };
+  const marcar = (m: { classificacao_id: string | null; categoria_id: string | null }) => {
+    setClassificacaoId(m.classificacao_id);
+    setD((x) => ({ ...x, categoria_id: m.categoria_id }));
+  };
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -1791,7 +1867,11 @@ function Dialogo({
             <Campo rotulo="Tipo">
               <Selecao
                 value={d.tipo}
-                onChange={(e) => setD((x) => ({ ...x, tipo: e.target.value }))}
+                onChange={(e) => {
+                  /* Cada tipo tem a sua lista: a categoria antiga não serve. */
+                  setClassificacaoId(null);
+                  setD((x) => ({ ...x, tipo: e.target.value, categoria_id: null }));
+                }}
               >
                 <option value="receita">Receita</option>
                 <option value="despesa">Despesa</option>
@@ -1916,31 +1996,54 @@ function Dialogo({
                 </Selecao>
               </Campo>
             )}
+          </div>
 
-            {/* A lista segue o tipo: oferecer "Impostos" numa receita só
-                serviria para errar a classificação. */}
-            {categorias.length > 0 && (
-              <Campo rotulo="Categoria" dica="Opcional">
-                <Selecao
-                  value={d.categoria_id ?? ""}
-                  onChange={(e) =>
-                    setD((x) => ({
-                      ...x,
-                      categoria_id: e.target.value || null,
-                    }))
-                  }
-                >
-                  <option value="">Sem categoria</option>
-                  {categorias
-                    .filter((c) => c.tipo === d.tipo)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                </Selecao>
-              </Campo>
-            )}
+          {/* A lista segue o tipo: oferecer "Impostos" numa receita só
+              serviria para errar a classificação. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo rotulo="Classificação" dica="Opcional">
+              <SelecaoClassificacao
+                valor={classificacaoId}
+                tipo={d.tipo}
+                classificacoes={classificacoes}
+                aoMudar={(id) => marcar(aoEscolherClassificacao(marcacao, id, categorias))}
+                aoPedirCriar={() =>
+                  aoPedirCriar({
+                    alvo: "classificacao",
+                    tipo: d.tipo,
+                    aoCriar: (nova) => marcar({ classificacao_id: nova.id, categoria_id: null }),
+                  })
+                }
+                className="h-10 rounded-md bg-carta px-3 text-sm"
+              />
+            </Campo>
+            <Campo
+              rotulo="Categoria"
+              dica={
+                classificacaoId && !d.categoria_id
+                  ? "Escolha a categoria: sem ela, a classificação não é salva."
+                  : "Opcional"
+              }
+            >
+              <SelecaoCategoria
+                valor={d.categoria_id}
+                tipo={d.tipo}
+                classificacaoId={classificacaoId}
+                categorias={categorias}
+                classificacoes={classificacoes}
+                aoMudar={(id) => marcar(aoEscolherCategoria(marcacao, id, categorias))}
+                aoPedirCriar={() =>
+                  aoPedirCriar({
+                    alvo: "categoria",
+                    tipo: d.tipo,
+                    classificacaoId,
+                    aoCriar: (nova) =>
+                      marcar({ classificacao_id: nova.classificacao_id, categoria_id: nova.id }),
+                  })
+                }
+                className="h-10 rounded-md bg-carta px-3 text-sm"
+              />
+            </Campo>
           </div>
 
           <EnvioArquivo

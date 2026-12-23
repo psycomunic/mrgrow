@@ -3,6 +3,7 @@ import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import { obterSessao } from "@/lib/sessao";
 import { DEMO_LANCAMENTOS } from "@/lib/demo";
+import type { Categoria, Classificacao } from "@/lib/plano-contas";
 
 export type Lancamento = {
   id: string;
@@ -164,7 +165,7 @@ export async function listarClientesSimples(): Promise<{ id: string; nome: strin
  * O tipo vem junto porque receita e despesa têm listas próprias: oferecer
  * "Impostos" num lançamento de receita só serviria para errar.
  */
-export async function listarCategorias(): Promise<{ id: string; nome: string; tipo: string }[]> {
+export async function listarCategorias(): Promise<Categoria[]> {
   if (modoDemonstracao()) return [];
 
   try {
@@ -174,7 +175,7 @@ export async function listarCategorias(): Promise<{ id: string; nome: string; ti
     const db = await criarClienteServidor();
     const { data, error } = await db
       .from("categorias_financeiras")
-      .select("id, nome, tipo")
+      .select("id, nome, tipo, classificacao_id")
       .eq("organizacao_id", sessao.organizacaoId)
       .order("tipo")
       .order("nome");
@@ -183,9 +184,35 @@ export async function listarCategorias(): Promise<{ id: string; nome: string; ti
       registrarFalha("listarCategorias", error);
       return [];
     }
-    return (data ?? []) as { id: string; nome: string; tipo: string }[];
+    return (data ?? []) as Categoria[];
   } catch (e) {
     registrarFalha("listarCategorias", e);
+    return [];
+  }
+}
+
+/** Classificações: os grupos onde as categorias moram. */
+export async function listarClassificacoes(): Promise<Classificacao[]> {
+  if (modoDemonstracao()) return [];
+
+  try {
+    const sessao = await obterSessao();
+    if (!sessao) return [];
+
+    const db = await criarClienteServidor();
+    const { data, error } = await db
+      .from("classificacoes_financeiras")
+      .select("id, nome, tipo")
+      .eq("organizacao_id", sessao.organizacaoId)
+      .order("nome");
+
+    if (error) {
+      registrarFalha("listarClassificacoes", error);
+      return [];
+    }
+    return (data ?? []) as Classificacao[];
+  } catch (e) {
+    registrarFalha("listarClassificacoes", e);
     return [];
   }
 }
