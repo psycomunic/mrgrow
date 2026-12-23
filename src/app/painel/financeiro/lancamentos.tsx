@@ -74,6 +74,8 @@ import {
   type Classificacao,
 } from "@/lib/plano-contas";
 import { trocarCategoria } from "./acoes-plano";
+import type { SaldoConta } from "@/lib/conciliacao";
+import { DialogoConciliar, DialogoConta, PainelContas } from "./contas";
 import {
   DialogoCriar,
   PlanoDeContas,
@@ -149,15 +151,23 @@ export function Lancamentos({
   clientes,
   categorias: categoriasIniciais,
   classificacoes: classificacoesIniciais,
+  contas: contasIniciais,
 }: {
   lancamentos: Lancamento[];
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
   classificacoes: Classificacao[];
+  contas: SaldoConta[];
 }) {
   const [lancamentos, setLancamentos] = useState(iniciais);
   const [categorias, setCategorias] = useState(categoriasIniciais);
   const [classificacoes, setClassificacoes] = useState(classificacoesIniciais);
+  const [contas, setContas] = useState(contasIniciais);
+  const [pedidoConta, setPedidoConta] = useState<{
+    conta: SaldoConta | null;
+    aoCriar?: (id: string) => void;
+  } | null>(null);
+  const [conciliando, setConciliando] = useState<Lancamento | null>(null);
   const [planoAberto, setPlanoAberto] = useState(false);
   const [pedidoCriar, setPedidoCriar] = useState<PedidoCriar | null>(null);
   const [abaFinanceiro, setAbaFinanceiro] = useState<"geral" | "mensal" | "clientes">("geral");
@@ -205,6 +215,7 @@ export function Lancamentos({
     setLancamentos(iniciais);
     setCategorias(categoriasIniciais);
     setClassificacoes(classificacoesIniciais);
+    setContas(contasIniciais);
   }
 
   /* Corte do período em texto: comparar "2026-08-26" >= "2026-06-01" resolve
@@ -260,6 +271,12 @@ export function Lancamentos({
         l.categoria_id !== recorte.categoriaId
       )
         return false;
+      if (recorte.conciliacao === "sim" && !l.conciliado_em) return false;
+      if (recorte.conciliacao.startsWith("nao")) {
+        if (l.status !== "pago" || l.conciliado_em) return false;
+        const conta = recorte.conciliacao.slice(4);
+        if (conta && l.conta_id !== conta) return false;
+      }
       if (recorte.forma !== "todos" && l.forma_pagamento !== recorte.forma)
         return false;
       if (recorte.valorMin.trim() !== "") {
@@ -568,6 +585,8 @@ export function Lancamentos({
       "Valor pago",
       "Forma",
       "Pago em",
+      "Conta",
+      "Conciliado",
     ];
     const campo = (v: string | number | null) => {
       const t = String(v ?? "");
@@ -589,6 +608,8 @@ export function Lancamentos({
           ? (ROTULO_FORMA[l.forma_pagamento] ?? l.forma_pagamento)
           : "",
         l.pago_em ?? "",
+        contas.find((c) => c.id === l.conta_id)?.nome ?? "",
+        l.conciliado_em ? "Sim" : "Não",
       ]
         .map(campo)
         .join(";"),
@@ -1331,6 +1352,17 @@ export function Lancamentos({
         </div>
       </section>
 
+      <PainelContas
+        contas={contas}
+        aoPedirConta={(conta) => setPedidoConta({ conta })}
+        aoArquivar={(id) => setContas((x) => x.filter((c) => c.id !== id))}
+        aoVerPendentes={(id) => {
+          /* A pendência pode ser de qualquer mês: só o período inteiro mostra todas. */
+          setRecorte({ ...RECORTE_PADRAO, periodo: "tudo", conciliacao: `nao:${id}` });
+          ancora.current?.scrollIntoView({ block: "center" });
+        }}
+      />
+
       {porCategoria.total > 0 && (
         <section className="cartao-vidro rounded-2xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1436,6 +1468,7 @@ export function Lancamentos({
           clientes={clientes}
           categorias={categorias}
           classificacoes={classificacoes}
+          contas={contas}
           encontrados={visiveis.length}
           resumoFiltro={resumoFiltrado}
         />
@@ -1533,6 +1566,21 @@ export function Lancamentos({
                       <Etiqueta tom={STATUS_LANCAMENTO.tom(l.status)}>
                         {STATUS_LANCAMENTO.rotulo(l.status)}
                       </Etiqueta>
+                      {l.status === "pago" && (
+                        <button
+                          type="button"
+                          onClick={() => setConciliando(l)}
+                          aria-label={`Conciliar ou revisar ${l.descricao}`}
+                          className={cn(
+                            "foco-anel mt-1.5 block rounded text-[11px] font-semibold whitespace-nowrap hover:underline",
+                            l.conciliado_em ? "text-sucesso" : "text-acento-forte",
+                          )}
+                        >
+                          {l.conciliado_em
+                            ? `✓ ${contas.find((c) => c.id === l.conta_id)?.nome ?? "Conciliado"}`
+                            : "Conciliar / revisar"}
+                        </button>
+                      )}
                     </Celula>
                     <Celula
                       className={`text-right font-display font-bold whitespace-nowrap ${
@@ -1628,7 +1676,13 @@ export function Lancamentos({
           classificacoes={classificacoes}
           aoPedirCriar={setPedidoCriar}
           aoFechar={() => setImportandoExtrato(false)}
-          aoImportar={(novos) => setLancamentos((x) => [...novos, ...x])}
+          contas={contas}
+          aoPedirConta={(aoCriar) => setPedidoConta({ conta: null, aoCriar })}
+          aoImportar={(novos) => {
+            /* Só na demonstração: com banco, o servidor já devolve a lista. */
+            const ids = new Set(novos.map((n) => n.id));
+            setLancamentos((x) => [...novos, ...x.filter((l) => !ids.has(l.id))]);
+          }}
         />
       )}
 
@@ -1687,7 +1741,31 @@ export function Lancamentos({
         />
       )}
 
-      {/* Por último: abre por cima de quem pediu. */}
+      {conciliando && (
+        <DialogoConciliar
+          lancamento={conciliando}
+          contas={contas}
+          aoFechar={() => setConciliando(null)}
+          aoEditar={() => {
+            setEditando(conciliando);
+            setConciliando(null);
+          }}
+          aoSalvar={(l) => setLancamentos((x) => x.map((i) => (i.id === l.id ? l : i)))}
+        />
+      )}
+
+      {/* Por último: abrem por cima de quem pediu. */}
+      {pedidoConta && (
+        <DialogoConta
+          conta={pedidoConta.conta}
+          aoFechar={() => setPedidoConta(null)}
+          aoSalvar={(c) => {
+            /* Editando, os saldos certos chegam do servidor em seguida. */
+            setContas((x) => comItem(x, c));
+            pedidoConta.aoCriar?.(c.id);
+          }}
+        />
+      )}
       {pedidoCriar && (
         <DialogoCriar
           pedido={pedidoCriar}
@@ -1814,6 +1892,8 @@ function Dialogo({
       forma_pagamento: d.forma_pagamento || null,
       categoria_id: d.categoria_id,
       categoria: categorias.find((c) => c.id === d.categoria_id)?.nome ?? null,
+      conta_id: lancamento?.conta_id ?? null,
+      conciliado_em: lancamento?.conciliado_em ?? null,
       comprovante: d.comprovante,
       comprovante_nome: anexo?.nome ?? lancamento?.comprovante_nome ?? null,
     });

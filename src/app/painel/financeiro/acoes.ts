@@ -196,19 +196,35 @@ export async function excluirLancamento(id: string): Promise<Resultado> {
 }
 
 export type ResultadoImportacaoLote = Resultado & {
-  quantidade?: number;
-  ids?: string[];
+  criados?: number;
+  vinculados?: number;
+  /** Já estavam no sistema: outra pessoa importou no meio do caminho. */
+  ignorados?: number;
+};
+
+export type ItemImportacao = DadosLancamento & {
+  id_extrato: string | null;
+  /** Lançamento existente que esta linha paga; nulo cria um novo. */
+  lancamento_id: string | null;
+};
+
+export type ExtratoImportado = {
+  conta_id: string | null;
+  arquivo: string;
+  saldo_final: number | null;
+  saldo_em: string | null;
 };
 
 /** Importa múltiplos lançamentos revisados de um extrato/foto/PDF em uma única operação. */
 export async function importarLancamentosEmLote(
-  itens: DadosLancamento[],
+  itens: ItemImportacao[],
+  extrato: ExtratoImportado,
 ): Promise<ResultadoImportacaoLote> {
   if (!itens.length) {
     return { ok: false, demo: false, erro: "Selecione ao menos um lançamento para importar." };
   }
-  if (itens.length > 200) {
-    return { ok: false, demo: false, erro: "Máximo de 200 lançamentos por importação." };
+  if (itens.length > 1000) {
+    return { ok: false, demo: false, erro: "Máximo de 1000 lançamentos por importação." };
   }
 
   for (let i = 0; i < itens.length; i++) {
@@ -218,9 +234,26 @@ export async function importarLancamentosEmLote(
     }
   }
 
+  const vinculos = itens.flatMap((i) => (i.lancamento_id ? [i.lancamento_id] : []));
+  if (new Set(vinculos).size !== vinculos.length) {
+    return { ok: false, demo: false, erro: "Duas linhas estão vinculadas ao mesmo lançamento." };
+  }
+  if (extrato.saldo_final !== null && !Number.isFinite(extrato.saldo_final)) {
+    return { ok: false, demo: false, erro: "Saldo final do extrato inválido." };
+  }
+  if (extrato.saldo_final !== null && !/^\d{4}-\d{2}-\d{2}$/.test(extrato.saldo_em ?? "")) {
+    return { ok: false, demo: false, erro: "Informe a data do saldo final." };
+  }
+
   const ctx = await contextoDeAcao("financeiro", "criar");
   if (ctx.estado === "demo") {
-    return { ok: true, demo: true, quantidade: itens.length, ids: itens.map((_, i) => `demo-${Date.now()}-${i}`) };
+    return {
+      ok: true,
+      demo: true,
+      criados: itens.length - vinculos.length,
+      vinculados: vinculos.length,
+      ignorados: 0,
+    };
   }
   if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
 
@@ -256,26 +289,41 @@ export async function importarLancamentosEmLote(
       return { ok: false, demo: false, erro: "Um dos clientes reconhecidos não foi encontrado." };
     }
 
-    const linhas = itens.map((d) => ({
-      organizacao_id: ctx.sessao.organizacaoId,
-      ...paraBanco(d),
-    }));
-
-    const { data, error } = await ctx.db
-      .from("lancamentos")
-      .insert(linhas)
-      .select("id");
+    /* Uma função no banco, e não insert + updates daqui: ou o extrato entra
+       inteiro, ou nada entra. Meio extrato gravado é saldo que não bate. */
+    const { data, error } = await ctx.db.rpc("importar_extrato", {
+      p_org: ctx.sessao.organizacaoId,
+      p_conta: extrato.conta_id,
+      p_arquivo: extrato.arquivo.slice(0, 200),
+      p_saldo: extrato.saldo_final,
+      p_saldo_em: extrato.saldo_final === null ? null : extrato.saldo_em,
+      p_itens: itens.map((d) => ({
+        ...paraBanco(d),
+        id_extrato: d.id_extrato,
+        lancamento_id: d.lancamento_id,
+      })),
+    });
 
     if (error) {
-      return falha("importarLancamentosEmLote", error, "Não foi possível salvar os lançamentos importados.");
+      return falha(
+        "importarLancamentosEmLote",
+        error,
+        error.message.includes("vinculo_invalido")
+          ? "Um dos lançamentos vinculados mudou enquanto você revisava. Nada foi gravado: envie o arquivo de novo."
+          : error.message.includes("conta_invalida")
+            ? "Conta não encontrada."
+            : "Não foi possível salvar. Nada foi gravado.",
+      );
     }
 
     revalidatePath("/painel/financeiro");
     revalidatePath("/painel/recebimentos");
     revalidatePath("/painel");
-
-    const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
-    return { ok: true, demo: false, quantidade: ids.length, ids };
+    return {
+      ok: true,
+      demo: false,
+      ...(data as { criados: number; vinculados: number; ignorados: number }),
+    };
   } catch (e) {
     return falha("importarLancamentosEmLote", e, "Não foi possível salvar os lançamentos importados.");
   }

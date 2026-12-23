@@ -4,6 +4,7 @@ import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import { obterSessao } from "@/lib/sessao";
 import { DEMO_LANCAMENTOS } from "@/lib/demo";
 import type { Categoria, Classificacao } from "@/lib/plano-contas";
+import type { SaldoConta } from "@/lib/conciliacao";
 
 export type Lancamento = {
   id: string;
@@ -25,6 +26,9 @@ export type Lancamento = {
   /** Caminho do comprovante no Storage, quando houver. */
   comprovante: string | null;
   comprovante_nome: string | null;
+  conta_id: string | null;
+  /** Quando foi conferido com o banco; nulo = ainda não. */
+  conciliado_em: string | null;
 };
 
 export type Financeiro = { lancamentos: Lancamento[]; demo: boolean };
@@ -49,6 +53,8 @@ function demo(): Financeiro {
       categoria: null,
       comprovante: null,
       comprovante_nome: null,
+      conta_id: null,
+      conciliado_em: null,
     })),
     demo: true,
   };
@@ -69,6 +75,8 @@ type Linha = {
   forma_pagamento: string | null;
   documento_url: string | null;
   categoria_id: string | null;
+  conta_id: string | null;
+  conciliado_em: string | null;
   clientes: { nome: string } | { nome: string }[] | null;
   categorias_financeiras: { nome: string } | { nome: string }[] | null;
 };
@@ -86,7 +94,7 @@ export async function carregarFinanceiro(): Promise<Financeiro> {
     const { data, error } = await db
       .from("lancamentos")
       .select(
-        "id, descricao, cliente_id, tipo, status, valor, valor_pago, vencimento, competencia, pago_em, forma_pagamento, documento_url, categoria_id, observacoes, clientes(nome), categorias_financeiras(nome)",
+        "id, descricao, cliente_id, tipo, status, valor, valor_pago, vencimento, competencia, pago_em, forma_pagamento, documento_url, categoria_id, conta_id, conciliado_em, observacoes, clientes(nome), categorias_financeiras(nome)",
       )
       .eq("organizacao_id", sessao.organizacaoId)
       .order("vencimento", { ascending: false })
@@ -120,6 +128,8 @@ export async function carregarFinanceiro(): Promise<Financeiro> {
             (Array.isArray(l.categorias_financeiras)
               ? l.categorias_financeiras[0]
               : l.categorias_financeiras)?.nome ?? null,
+          conta_id: l.conta_id,
+          conciliado_em: l.conciliado_em,
           comprovante: l.documento_url,
           /* O nome original fica na tabela `arquivos`; aqui vem o que o
              caminho guarda, já higienizado. Serve para a tela mostrar algo
@@ -213,6 +223,35 @@ export async function listarClassificacoes(): Promise<Classificacao[]> {
     return (data ?? []) as Classificacao[];
   } catch (e) {
     registrarFalha("listarClassificacoes", e);
+    return [];
+  }
+}
+
+/** Contas ativas com o saldo já somado no banco. */
+export async function listarContas(): Promise<SaldoConta[]> {
+  if (modoDemonstracao()) return [];
+
+  try {
+    const sessao = await obterSessao();
+    if (!sessao) return [];
+
+    const db = await criarClienteServidor();
+    const { data, error } = await db.rpc("saldos_das_contas", { p_org: sessao.organizacaoId });
+    if (error) {
+      registrarFalha("listarContas", error);
+      return [];
+    }
+    const num = (v: number | string | null) => (v === null ? null : Number(v));
+    return ((data ?? []) as SaldoConta[]).map((c) => ({
+      ...c,
+      saldo_inicial: Number(c.saldo_inicial),
+      saldo_atual: Number(c.saldo_atual),
+      extrato_saldo: num(c.extrato_saldo),
+      sistema_no_extrato: num(c.sistema_no_extrato),
+      nao_conciliados: Number(c.nao_conciliados),
+    }));
+  } catch (e) {
+    registrarFalha("listarContas", e);
     return [];
   }
 }

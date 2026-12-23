@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pode, type Papel } from "@/lib/papeis";
 import { criarClienteAdmin, criarClienteServidor } from "@/lib/supabase/servidor";
 import { hoje } from "@/lib/tempo";
+import { lerOfx, type TransacaoOfx } from "@/lib/ofx";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,6 +19,8 @@ export type LancamentoExtraido = {
   cliente_id: string | null;
   categoria_id: string | null;
   observacoes: string;
+  /** Chave da linha no extrato; só o OFX tem. */
+  id_extrato: string | null;
 };
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -33,35 +36,20 @@ function normalizarData(v: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Parser nativo e determinístico de arquivos OFX 1.x (SGML) e 2.x (XML) — bancos brasileiros e Asaas. */
-function parsearOfx(
-  conteudo: string,
+/** Transações do OFX no formato da revisão, com cliente e categoria pelo nome. */
+function classificarOfx(
+  transacoes: TransacaoOfx[],
   clientes: { id: string; nome: string }[],
   categorias: { id: string; nome: string; tipo: string }[],
 ): LancamentoExtraido[] {
-  // Suporta blocos com </STMTTRN> explícito OU OFX 1.02 SGML sem tag de fechamento
-  let blocos: string[] = Array.from(conteudo.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) ?? []);
-  if (blocos.length === 0 && /<STMTTRN>/i.test(conteudo)) {
-    blocos = conteudo
-      .split(/<STMTTRN>/i)
-      .slice(1)
-      .map((parte) => `<STMTTRN>${parte.split(/<\/BANKTRANLIST>|<\/STMTTRN>/i)[0]}`);
-  }
   const dataHoje = hoje();
   const resultado: LancamentoExtraido[] = [];
 
-  for (const bloco of blocos) {
-    const pegar = (tag: string) => {
-      const m = bloco.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, "i"));
-      return m ? m[1].trim() : "";
-    };
-    const trnamt = Number(pegar("TRNAMT").replace(",", "."));
-    if (!Number.isFinite(trnamt) || trnamt === 0) continue;
-
-    const dt = normalizarData(pegar("DTPOSTED"), dataHoje);
-    const memo = pegar("MEMO") || pegar("NAME") || "Movimentação bancária";
-    const tipo: "receita" | "despesa" = trnamt > 0 ? "receita" : "despesa";
-    const valor = Math.abs(trnamt);
+  for (const t of transacoes) {
+    const dt = t.data ?? dataHoje;
+    const memo = t.memo;
+    const tipo: "receita" | "despesa" = t.valor > 0 ? "receita" : "despesa";
+    const valor = Math.abs(t.valor);
     const memoLower = memo.toLowerCase();
 
     const cliente = clientes.find((c) => memoLower.includes(c.nome.toLowerCase()));
@@ -86,6 +74,7 @@ function parsearOfx(
       cliente_id: cliente?.id ?? null,
       categoria_id: categoria?.id ?? null,
       observacoes: "Importado via arquivo OFX",
+      id_extrato: t.chave,
     });
   }
 
@@ -179,10 +168,12 @@ export async function POST(req: Request) {
     if (texto.includes("\uFFFD")) {
       texto = new TextDecoder("iso-8859-1").decode(bytes);
     }
-    const lancamentos = parsearOfx(texto, clientes, categorias);
+    const ofx = lerOfx(texto);
+    const lancamentos = classificarOfx(ofx.transacoes, clientes, categorias);
     return NextResponse.json({
       ok: true,
       origem: "ofx",
+      saldo: ofx.saldo,
       arquivo: arquivo.name,
       lancamentos,
     });
@@ -320,7 +311,7 @@ ${listaCategorias || "(nenhuma)"}`;
     const catIdsValidos = new Set(categorias.map((c) => c.id));
 
     const lancamentos: LancamentoExtraido[] = (parsed.lancamentos ?? [])
-      .map((item) => {
+      .map((item): LancamentoExtraido | null => {
         const valor = Math.abs(Number(String(item.valor ?? 0).replace(",", ".")));
         if (!Number.isFinite(valor) || valor <= 0) return null;
 
@@ -356,6 +347,7 @@ ${listaCategorias || "(nenhuma)"}`;
           cliente_id: cliId,
           categoria_id: catId,
           observacoes: String(item.observacoes ?? "").trim().slice(0, 500),
+          id_extrato: null,
         };
       })
       .filter((x): x is LancamentoExtraido => x !== null);

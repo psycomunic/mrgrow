@@ -32,6 +32,8 @@ export type Recorte = {
   valorMax: string;
   busca: string;
   ordem: string;
+  /** "todos", "nao", "sim" ou `nao:<conta>` para as pendências de uma conta. */
+  conciliacao: string;
 };
 
 export const RECORTE_PADRAO: Recorte = {
@@ -48,6 +50,7 @@ export const RECORTE_PADRAO: Recorte = {
   valorMax: "",
   busca: "",
   ordem: "vencimento-desc",
+  conciliacao: "todos",
 };
 
 export const PERIODOS = [
@@ -137,6 +140,7 @@ export function quantosAtivos(r: Recorte) {
     Number(r.clienteId !== "todos") +
     Number(r.categoriaId !== "todos") +
     Number(r.forma !== "todos") +
+    Number(r.conciliacao !== "todos") +
     Number(r.valorMin.trim() !== "") +
     Number(r.valorMax.trim() !== "") +
     Number(r.busca.trim() !== "") +
@@ -159,6 +163,7 @@ export function BarraFiltros({
   clientes,
   categorias,
   classificacoes,
+  contas,
   encontrados,
   resumoFiltro,
   acao,
@@ -168,6 +173,7 @@ export function BarraFiltros({
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
   classificacoes: Classificacao[];
+  contas: { id: string; nome: string }[];
   encontrados: number;
   resumoFiltro?: ResumoFiltro;
   acao?: React.ReactNode;
@@ -340,6 +346,22 @@ export function BarraFiltros({
           {FORMAS_PAGAMENTO.map((f) => (
             <option key={f} value={f}>
               {ROTULO_FORMA[f]}
+            </option>
+          ))}
+        </Selecao>
+
+        <Selecao
+          value={recorte.conciliacao}
+          onChange={(e) => mudar("conciliacao", e.target.value)}
+          aria-label="Conciliação"
+          className="h-9 w-auto text-xs"
+        >
+          <option value="todos">Conciliados ou não</option>
+          <option value="nao">Pagos não conciliados</option>
+          <option value="sim">Conciliados</option>
+          {contas.map((c) => (
+            <option key={c.id} value={`nao:${c.id}`}>
+              Não conciliados · {c.nome}
             </option>
           ))}
         </Selecao>

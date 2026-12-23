@@ -7,16 +7,18 @@ import {
   listarCategorias,
   listarClassificacoes,
   listarClientesSimples,
+  listarContas,
 } from "@/lib/financeiro";
 
 export const metadata: Metadata = { title: "Financeiro" };
 
 export default async function PaginaFinanceiro() {
-  const [{ lancamentos, demo }, clientes, categorias, classificacoes] = await Promise.all([
+  const [{ lancamentos, demo }, clientes, categorias, classificacoes, contas] = await Promise.all([
     carregarFinanceiro(),
     listarClientesSimples(),
     listarCategorias(),
     listarClassificacoes(),
+    listarContas(),
   ]);
 
   return (
@@ -33,6 +35,7 @@ export default async function PaginaFinanceiro() {
           clientes={clientes}
           categorias={categorias}
           classificacoes={classificacoes}
+          contas={contas}
         />
       </div>
     </>

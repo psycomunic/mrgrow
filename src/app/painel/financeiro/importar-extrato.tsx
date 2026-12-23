@@ -18,7 +18,11 @@ import { Botao } from "@/components/ui/botao";
 import { brl, cn } from "@/lib/utils";
 import type { Lancamento } from "@/lib/financeiro";
 import type { LancamentoExtraido } from "@/app/api/financeiro/importar-documento/route";
-import { importarLancamentosEmLote, type DadosLancamento } from "./acoes";
+import { importarLancamentosEmLote, type ItemImportacao } from "./acoes";
+import { buscarCorrespondencias } from "./acoes-contas";
+import { lerValor } from "./contas";
+import { DECIDIR, type Candidato, type SaldoConta } from "@/lib/conciliacao";
+import { dataCurta } from "@/lib/utils";
 import {
   aoEscolherCategoria,
   aoEscolherClassificacao,
@@ -37,12 +41,20 @@ type ItemEditavel = LancamentoExtraido & {
   selecionado: boolean;
   /* Só da tela: o que se grava é a categoria, e a classificação vem dela. */
   classificacao_id: string | null;
+  jaImportado: boolean;
+  candidatos: Candidato[];
+  /** id do lançamento, null para criar novo, ou DECIDIR. */
+  vinculo: string | null;
 };
+
+type Conferencia = "parada" | "conferindo" | "pronta" | "falhou";
 
 export function ModalImportarExtrato({
   clientes,
   categorias,
   classificacoes,
+  contas,
+  aoPedirConta,
   aoPedirCriar,
   aoFechar,
   aoImportar,
@@ -50,6 +62,8 @@ export function ModalImportarExtrato({
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
   classificacoes: Classificacao[];
+  contas: SaldoConta[];
+  aoPedirConta: (aoCriar: (id: string) => void) => void;
   aoPedirCriar: (p: PedidoCriar) => void;
   aoFechar: () => void;
   aoImportar: (novos: Lancamento[]) => void;
@@ -62,7 +76,77 @@ export function ModalImportarExtrato({
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
   const [origemLeitura, setOrigemLeitura] = useState<"gemini" | "ofx" | null>(null);
   const [itens, setItens] = useState<ItemEditavel[]>([]);
+  const [contaId, setContaId] = useState<string | null>(contas.length === 1 ? contas[0].id : null);
+  const [saldoFinal, setSaldoFinal] = useState("");
+  const [saldoEm, setSaldoEm] = useState("");
+  const [conferencia, setConferencia] = useState<Conferencia>("parada");
+  /* Trocar de conta no meio da consulta não pode aplicar a resposta velha. */
+  const consulta = useRef(0);
   const [categoriaEmLote, setCategoriaEmLote] = useState("");
+
+  /** Marca o que já entrou e sugere o que cada linha paga. */
+  async function conferir(lista: ItemEditavel[], conta: string | null) {
+    const vez = ++consulta.current;
+    setConferencia("conferindo");
+    setErro(null);
+    try {
+      const r = await buscarCorrespondencias(
+        conta,
+        lista
+          .filter((i) => i.status === "pago")
+          .map((i) => ({
+            ref: i._id,
+            tipo: i.tipo,
+            valor: i.valor,
+            data: i.pago_em ?? i.vencimento,
+            descricao: i.descricao,
+            chave: i.id_extrato,
+          })),
+      );
+      if (vez !== consulta.current) return;
+      if (!r.ok) {
+        setConferencia("falhou");
+        return setErro(r.erro ?? "Não foi possível conferir o que já existe.");
+      }
+      const ja = new Set(r.jaImportadas);
+      const sugestoes = new Map(r.sugestoes);
+      setItens((prev) =>
+        prev.map((it) => {
+          const s = sugestoes.get(it._id);
+          const jaImportado = ja.has(it._id);
+          return comVinculo(
+            {
+              ...it,
+              jaImportado,
+              selecionado: jaImportado ? false : it.jaImportado || it.selecionado,
+              candidatos: s?.candidatos ?? [],
+            },
+            s?.escolha ?? null,
+          );
+        }),
+      );
+      setConferencia("pronta");
+    } catch {
+      if (vez !== consulta.current) return;
+      setConferencia("falhou");
+      setErro("Falha de rede ao conferir o que já existe. Tente de novo.");
+    }
+  }
+
+  /** Vincular traz a categoria que o lançamento já tinha. */
+  function comVinculo(it: ItemEditavel, vinculo: string | null): ItemEditavel {
+    const cat = categorias.find(
+      (c) => c.id === it.candidatos.find((x) => x.id === vinculo)?.categoria_id,
+    );
+    return cat
+      ? { ...it, vinculo, categoria_id: cat.id, classificacao_id: cat.classificacao_id }
+      : { ...it, vinculo };
+  }
+
+  function mudarConta(id: string | null) {
+    setContaId(id);
+    if (itens.length) conferir(itens, id);
+  }
 
   async function processarArquivo(arquivo: File) {
     setErro(null);
@@ -81,6 +165,7 @@ export function ModalImportarExtrato({
         ok?: boolean;
         erro?: string;
         origem?: "gemini" | "ofx";
+        saldo?: { valor: number; em: string | null } | null;
         lancamentos?: LancamentoExtraido[];
       };
 
@@ -98,15 +183,22 @@ export function ModalImportarExtrato({
       }
 
       setOrigemLeitura(json.origem ?? "gemini");
-      setItens(
-        lista.map((l, idx) => ({
+      const novos = lista.map(
+        (l, idx): ItemEditavel => ({
           ...l,
           _id: `imp-${Date.now()}-${idx}`,
           selecionado: true,
           classificacao_id:
             categorias.find((c) => c.id === l.categoria_id)?.classificacao_id ?? null,
-        })),
+          jaImportado: false,
+          candidatos: [],
+          vinculo: null,
+        }),
       );
+      setItens(novos);
+      setSaldoFinal(json.saldo ? json.saldo.valor.toFixed(2).replace(".", ",") : "");
+      setSaldoEm(json.saldo?.em ?? novos.map((n) => n.vencimento).sort().at(-1) ?? "");
+      void conferir(novos, contaId);
       toast.success(
         `${lista.length} ${lista.length === 1 ? "lançamento identificado" : "lançamentos identificados"}! Revise antes de salvar.`,
       );
@@ -135,6 +227,11 @@ export function ModalImportarExtrato({
           prox.categoria_id = null;
           prox.classificacao_id = null;
         }
+        /* A sugestão valia para os dados antigos. */
+        if (campo === "tipo" || campo === "valor" || campo === "vencimento" || campo === "status") {
+          prox.candidatos = [];
+          prox.vinculo = null;
+        }
         return prox;
       }),
     );
@@ -149,6 +246,11 @@ export function ModalImportarExtrato({
   }
 
   const selecionados = useMemo(() => itens.filter((i) => i.selecionado), [itens]);
+
+  const aDecidir = selecionados.filter((i) => i.vinculo === DECIDIR).length;
+  const vinculados = selecionados.filter((i) => i.vinculo && i.vinculo !== DECIDIR).length;
+  const jaImportados = itens.filter((i) => i.jaImportado).length;
+  const emUso = useMemo(() => new Set(selecionados.map((i) => i.vinculo)), [selecionados]);
 
   /* Classificação sozinha não é gravada: avisa antes, em vez de sumir depois. */
   const semCategoria = selecionados.filter((i) => i.classificacao_id && !i.categoria_id).length;
@@ -181,11 +283,13 @@ export function ModalImportarExtrato({
   }, [selecionados]);
 
   async function confirmarImportacao() {
-    if (!selecionados.length) return;
+    if (!selecionados.length || aDecidir || conferencia !== "pronta") return;
+    const saldo = contaId && saldoFinal.trim() ? lerValor(saldoFinal) : null;
+    if (saldo !== null && !Number.isFinite(saldo)) return setErro("Saldo final do extrato inválido.");
     setSalvando(true);
     setErro(null);
     try {
-      const payload: DadosLancamento[] = selecionados.map((it) => ({
+      const payload: ItemImportacao[] = selecionados.map((it) => ({
         descricao: it.descricao.trim() || "Lançamento importado",
         tipo: it.tipo,
         status: it.status,
@@ -199,9 +303,16 @@ export function ModalImportarExtrato({
         cliente_id: it.cliente_id || null,
         comprovante: null,
         observacoes: it.observacoes || "",
+        id_extrato: it.id_extrato,
+        lancamento_id: it.vinculo,
       }));
 
-      const r = await importarLancamentosEmLote(payload);
+      const r = await importarLancamentosEmLote(payload, {
+        conta_id: contaId,
+        arquivo: nomeArquivo ?? "",
+        saldo_final: saldo,
+        saldo_em: saldoEm || null,
+      });
       if (!r.ok) {
         setErro(r.erro ?? "Erro ao salvar lançamentos.");
         return;
@@ -211,8 +322,10 @@ export function ModalImportarExtrato({
       const catMap = new Map(categorias.map((c) => [c.id, c.nome]));
 
       const novosLancamentos: Lancamento[] = selecionados.map((it, idx) => ({
-        id: r.ids?.[idx] ?? `imp-local-${Date.now()}-${idx}`,
-        descricao: it.descricao,
+        id: it.vinculo ?? `imp-local-${Date.now()}-${idx}`,
+        conta_id: contaId,
+        conciliado_em: contaId && it.status === "pago" ? new Date().toISOString() : null,
+        descricao: it.candidatos.find((c) => c.id === it.vinculo)?.descricao ?? it.descricao,
         cliente: it.cliente_id ? cliMap.get(it.cliente_id) ?? null : null,
         cliente_id: it.cliente_id,
         tipo: it.tipo,
@@ -230,9 +343,13 @@ export function ModalImportarExtrato({
         comprovante_nome: null,
       }));
 
-      aoImportar(novosLancamentos);
+      if (r.demo) aoImportar(novosLancamentos);
       toast.success(
-        `${novosLancamentos.length} ${novosLancamentos.length === 1 ? "lançamento importado" : "lançamentos importados"} no Financeiro!`,
+        [
+          `${r.criados ?? 0} ${r.criados === 1 ? "criado" : "criados"}`,
+          `${r.vinculados ?? 0} ${r.vinculados === 1 ? "vinculado" : "vinculados"}`,
+          ...(r.ignorados ? [`${r.ignorados} já ${r.ignorados === 1 ? "importado" : "importados"}`] : []),
+        ].join(" · "),
       );
       aoFechar();
     } finally {
@@ -394,6 +511,8 @@ export function ModalImportarExtrato({
                 <button
                   type="button"
                   onClick={() => {
+                    consulta.current++;
+                    setConferencia("parada");
                     setItens([]);
                     setNomeArquivo(null);
                     setErro(null);
@@ -402,6 +521,96 @@ export function ModalImportarExtrato({
                 >
                   Enviar outro arquivo
                 </button>
+              </div>
+
+              {/* Conta e saldo: é o que permite conferir com o banco */}
+              <div className="flex flex-wrap items-end gap-3 text-xs text-grafite">
+                <label className="space-y-1">
+                  <span className="block font-semibold">Conta do extrato</span>
+                  <select
+                    value={contaId ?? ""}
+                    disabled={salvando}
+                    onChange={(e) =>
+                      e.target.value === "__criar__"
+                        ? aoPedirConta(mudarConta)
+                        : mudarConta(e.target.value || null)
+                    }
+                    className="foco-anel h-8 w-52 rounded-lg border border-borda bg-carta px-2 text-xs text-tinta"
+                  >
+                    <option value="">Sem conta</option>
+                    {contas.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                    <option value="__criar__">+ Criar conta…</option>
+                  </select>
+                </label>
+                {contaId ? (
+                  <>
+                    <label className="space-y-1">
+                      <span className="block font-semibold">Saldo final no banco (R$)</span>
+                      <input
+                        inputMode="decimal"
+                        value={saldoFinal}
+                        onChange={(e) => setSaldoFinal(e.target.value)}
+                        placeholder="Opcional"
+                        className="foco-anel h-8 w-40 rounded-lg border border-borda bg-carta px-2 text-right text-xs font-bold text-tinta"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block font-semibold">Saldo do dia</span>
+                      <input
+                        type="date"
+                        value={saldoEm}
+                        onChange={(e) => setSaldoEm(e.target.value)}
+                        className="foco-anel h-8 rounded-lg border border-borda bg-carta px-2 text-xs text-tinta"
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <span className="pb-2 text-alerta">
+                    Sem conta, o saldo não é conferido e o arquivo pode ser importado em dobro.
+                  </span>
+                )}
+                <span className="pb-2">
+                  {conferencia === "conferindo" && "Conferindo com o que já existe…"}
+                  {conferencia === "falhou" && (
+                    <button
+                      type="button"
+                      onClick={() => conferir(itens, contaId)}
+                      className="foco-anel rounded font-semibold text-acento-forte hover:underline"
+                    >
+                      Conferir de novo
+                    </button>
+                  )}
+                  {conferencia === "pronta" && (
+                    <>
+                      <strong>{vinculados}</strong> {vinculados === 1 ? "vinculada" : "vinculadas"} ·{" "}
+                      <strong>{selecionados.length - vinculados - aDecidir}</strong> a criar
+                      {jaImportados > 0 && (
+                        <>
+                          {" "}· <strong>{jaImportados}</strong> já {jaImportados === 1 ? "importada" : "importadas"}
+                        </>
+                      )}
+                    </>
+                  )}
+                </span>
+                {aDecidir > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setItens((prev) =>
+                        prev.map((it) =>
+                          it.selecionado && it.vinculo === DECIDIR ? { ...it, vinculo: null } : it,
+                        ),
+                      )
+                    }
+                    className="foco-anel mb-2 rounded font-semibold text-acento-forte hover:underline"
+                  >
+                    Criar como {aDecidir === 1 ? "nova a linha" : `novas as ${aDecidir}`} a decidir
+                  </button>
+                )}
               </div>
 
               {/* Categoria para várias linhas de uma vez */}
@@ -442,10 +651,10 @@ export function ModalImportarExtrato({
                       <th className="w-11 px-3 py-2.5 text-center">
                         <input
                           type="checkbox"
-                          checked={selecionados.length === itens.length && itens.length > 0}
+                          checked={selecionados.length > 0 && selecionados.length === itens.length - jaImportados}
                           onChange={(e) =>
                             setItens((prev) =>
-                              prev.map((it) => ({ ...it, selecionado: e.target.checked })),
+                              prev.map((it) => ({ ...it, selecionado: e.target.checked && !it.jaImportado })),
                             )
                           }
                           aria-label="Selecionar todos"
@@ -474,6 +683,8 @@ export function ModalImportarExtrato({
                           <input
                             type="checkbox"
                             checked={it.selecionado}
+                            disabled={it.jaImportado}
+                            aria-label={`Importar ${it.descricao}`}
                             onChange={(e) =>
                               atualizarItem(it._id, "selecionado", e.target.checked)
                             }
@@ -506,7 +717,41 @@ export function ModalImportarExtrato({
                             }
                             className="foco-anel block w-full resize-none rounded-lg border border-borda bg-carta px-2.5 py-1.5 text-xs leading-snug text-tinta"
                           />
-                          {it.cliente_id && (
+                          {it.jaImportado && (
+                            <strong className="mt-1 block text-[11px] text-cinza">Já importado</strong>
+                          )}
+                          {it.candidatos.length > 0 && (
+                            <select
+                              aria-label="Vincular a lançamento"
+                              value={it.vinculo ?? ""}
+                              onChange={(e) =>
+                                setItens((prev) =>
+                                  prev.map((x) =>
+                                    x._id === it._id ? comVinculo(x, e.target.value || null) : x,
+                                  ),
+                                )
+                              }
+                              className={cn(
+                                "foco-anel mt-1 h-7 w-full rounded-lg border bg-carta px-2 text-[11px] font-semibold",
+                                it.vinculo === DECIDIR
+                                  ? "border-alerta text-alerta"
+                                  : it.vinculo
+                                    ? "border-sucesso/50 text-sucesso"
+                                    : "border-borda text-grafite",
+                              )}
+                            >
+                              {it.vinculo === DECIDIR && (
+                                <option value={DECIDIR}>Já existe um parecido: escolha…</option>
+                              )}
+                              <option value="">Criar lançamento novo</option>
+                              {it.candidatos.map((c) => (
+                                <option key={c.id} value={c.id} disabled={c.id !== it.vinculo && emUso.has(c.id)}>
+                                  {`Vincular: ${c.descricao}${c.cliente ? ` · ${c.cliente}` : ""} · ${c.status === "pago" ? "pago" : "vence"} ${dataCurta(c.pago_em ?? c.vencimento)}`}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {it.cliente_id && !it.vinculo && (
                             <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-nevoa px-2 py-0.5 text-[11px] text-grafite">
                               <span className="truncate">
                                 Cliente: {clientes.find((c) => c.id === it.cliente_id)?.nome ?? "reconhecido"}
@@ -629,6 +874,11 @@ export function ModalImportarExtrato({
             {itens.length > 0
               ? `${selecionados.length} de ${itens.length} selecionados para lançar`
               : "Dica: tire foto de notas/comprovantes Pix ou exporte o extrato PDF/OFX do Asaas."}
+            {aDecidir > 0 && (
+              <strong className="ml-2 font-semibold text-alerta">
+                {aDecidir === 1 ? "Falta decidir 1 linha." : `Faltam decidir ${aDecidir} linhas.`}
+              </strong>
+            )}
             {semCategoria > 0 && (
               <strong className="ml-2 font-semibold text-alerta">
                 {semCategoria === 1
@@ -646,7 +896,9 @@ export function ModalImportarExtrato({
                 type="button"
                 tamanho="sm"
                 onClick={confirmarImportacao}
-                disabled={salvando || selecionados.length === 0}
+                disabled={
+                  salvando || !selecionados.length || aDecidir > 0 || conferencia !== "pronta"
+                }
               >
                 {salvando ? (
                   <>
