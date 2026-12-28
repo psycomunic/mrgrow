@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
 
 /* Nada muda depois de montar, então a inscrição é vazia: só queremos o
    par servidor/cliente para saber se o `document` já existe. Um efeito
@@ -20,6 +21,9 @@ const noServidor = () => false;
  * ancestral em vez da janela. Era o que acontecia com todo diálogo aberto
  * pelo botão de ação do cabeçalho, que tem `backdrop-blur`: o modal
  * aparecia espremido na faixa do topo.
+ *
+ * Fora da casca do painel, o modal também sai do escopo do tema: a classe
+ * `tema-painel` aqui é o que o faz abrir claro no tema claro.
  */
 export function Sobreposicao({
   className,
@@ -27,5 +31,8 @@ export function Sobreposicao({
 }: React.HTMLAttributes<HTMLDivElement>) {
   const montado = useSyncExternalStore(inscrever, noCliente, noServidor);
   if (!montado) return null;
-  return createPortal(<div className={className} {...props} />, document.body);
+  return createPortal(
+    <div className={cn("tema-painel text-tinta", className)} {...props} />,
+    document.body,
+  );
 }

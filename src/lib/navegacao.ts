@@ -5,7 +5,7 @@ export type ItemMenu = {
   rotulo: string;
   icone: string;
   recurso: Recurso;
-  grupo: "Operação" | "Comercial" | "Gestão";
+  grupo: "Operação" | "Comercial" | "Gestão" | "Pessoal";
   /**
    * Fica no rodapé da barra, junto do usuário, em vez de na lista.
    *
@@ -35,9 +35,11 @@ export const MENU: ItemMenu[] = [
   { href: "/painel/relatorios", rotulo: "Relatórios", icone: "FileBarChart", recurso: "relatorios", grupo: "Gestão" },
   { href: "/painel/equipe", rotulo: "Equipe", icone: "Users", recurso: "equipe", grupo: "Gestão" },
   { href: "/painel/configuracoes", rotulo: "Configurações", icone: "Settings", recurso: "configuracoes", grupo: "Gestão", rodape: true },
+
+  { href: "/painel/minhas-financas", rotulo: "Minhas finanças", icone: "PiggyBank", recurso: "pessoal", grupo: "Pessoal" },
 ];
 
-export const GRUPOS = ["Operação", "Comercial", "Gestão"] as const;
+export const GRUPOS = ["Operação", "Comercial", "Gestão", "Pessoal"] as const;
 
 /** Itens que aparecem na lista de navegação (fora os de rodapé). */
 export const MENU_LISTA = MENU.filter((i) => !i.rodape);

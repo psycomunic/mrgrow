@@ -43,6 +43,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icone-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
+      { name: "Minhas finanças", url: "/painel/minhas-financas" },
       { name: "Recebimentos", url: "/painel/recebimentos" },
       { name: "Financeiro", url: "/painel/financeiro" },
       { name: "CRM", url: "/painel/crm" },

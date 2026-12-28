@@ -36,6 +36,8 @@ export type Recurso =
   | "clientes"
   | "propostas"
   | "financeiro"
+  /** Finanças pessoais: o papel abre a tela, mas cada um só vê as suas. */
+  | "pessoal"
   | "projetos"
   | "tarefas"
   | "metricas"
@@ -55,12 +57,12 @@ const EDICAO: Acao[] = ["ver", "criar", "editar"];
 
 export const MATRIZ: Record<Papel, Partial<Record<Recurso, Acao[]>>> = {
   proprietario: {
-    visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO,
+    visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO, pessoal: TUDO,
     projetos: TUDO, tarefas: TUDO, metricas: TUDO, integracoes: TUDO,
     automacoes: TUDO, relatorios: TUDO, bio: TUDO, conteudo: TUDO, equipe: TUDO, configuracoes: TUDO,
   },
   administrador: {
-    visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO,
+    visao: TUDO, crm: TUDO, clientes: TUDO, propostas: TUDO, financeiro: TUDO, pessoal: TUDO,
     projetos: TUDO, tarefas: TUDO, metricas: TUDO, integracoes: TUDO,
     automacoes: TUDO, relatorios: TUDO, bio: TUDO, conteudo: TUDO, equipe: TUDO, configuracoes: EDICAO,
   },
@@ -127,3 +129,5 @@ export function pode(papel: Papel | null | undefined, recurso: Recurso, acao: Ac
 }
 
 export const ehEquipe = (papel?: Papel | null) => !!papel && papel !== "cliente";
+
+export const PAPEIS_COM_AREA_PESSOAL = (Object.keys(MATRIZ) as Papel[]).filter((p) => pode(p, "pessoal"));

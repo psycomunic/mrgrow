@@ -286,9 +286,123 @@ function NomeEditavel({
   );
 }
 
-type Exclusao =
+export type Exclusao =
   | { alvo: "classificacao"; item: Classificacao; categorias: number }
   | { alvo: "categoria"; item: Categoria; uso: number };
+
+/** Conta quem usa a categoria antes de perguntar; `null` se não deu. */
+export async function prepararExclusao(c: Categoria): Promise<Exclusao | null> {
+  const r = await usoDaCategoria(c.id).catch(() => null);
+  if (!r?.ok) {
+    toast.error(r?.erro ?? "Não foi possível conferir o uso.");
+    return null;
+  }
+  return { alvo: "categoria", item: c, uso: r.uso ?? 0 };
+}
+
+/** A pergunta de exclusão, igual no plano de contas e no lançamento. */
+export function CaixaExclusao({
+  exclusao,
+  categorias,
+  classificacoes,
+  className,
+  aoFechar,
+  aoExcluirClassificacao,
+  aoExcluirCategoria,
+}: {
+  exclusao: Exclusao;
+  categorias: Categoria[];
+  classificacoes: Classificacao[];
+  className?: string;
+  aoFechar: () => void;
+  aoExcluirClassificacao: (id: string) => void;
+  aoExcluirCategoria: (id: string, destino: string | null) => void;
+}) {
+  /* Começa vazio de propósito: com lançamentos em uso, o destino tem que
+     ser escolhido, inclusive quando a escolha é deixar sem categoria. */
+  const [destino, setDestino] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const { item } = exclusao;
+  const emUso = exclusao.alvo === "categoria" && exclusao.uso > 0;
+
+  async function confirmar() {
+    setOcupado(true);
+    try {
+      if (exclusao.alvo === "classificacao") {
+        const r = await excluirClassificacao(item.id);
+        if (!r.ok) return toast.error(r.erro ?? "Não foi possível excluir.");
+        aoExcluirClassificacao(item.id);
+      } else {
+        const escolhido = destino === "nenhuma" ? null : destino || undefined;
+        const r = await excluirCategoria(item.id, item.tipo, escolhido);
+        if (!r.ok) return toast.error(r.erro ?? "Não foi possível excluir.");
+        aoExcluirCategoria(item.id, escolhido ?? null);
+      }
+      toast.success(`"${item.nome}" excluída.`);
+      aoFechar();
+    } catch {
+      toast.error("Falha de rede. Tente novamente.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "space-y-3 rounded-xl border border-perigo/35 bg-perigo/10 p-4 text-sm text-tinta",
+        className,
+      )}
+    >
+      <p>
+        Excluir <strong>{item.nome}</strong>?{" "}
+        {exclusao.alvo === "classificacao"
+          ? exclusao.categorias > 0
+            ? `${exclusao.categorias === 1 ? "A categoria dela continua" : `As ${exclusao.categorias} categorias dela continuam`} existindo, sem classificação. Nenhum lançamento muda.`
+            : "Ela não tem categorias."
+          : exclusao.uso > 0
+            ? `${exclusao.uso === 1 ? "1 lançamento usa" : `${exclusao.uso} lançamentos usam`} esta categoria. Para onde ${exclusao.uso === 1 ? "ele vai" : "eles vão"}?`
+            : "Nenhum lançamento usa esta categoria."}
+      </p>
+      {emUso && (
+        <Selecao
+          aria-label="Destino dos lançamentos"
+          value={destino}
+          onChange={(e) => setDestino(e.target.value)}
+        >
+          <option value="">Escolha o destino…</option>
+          <option value="nenhuma">Deixar sem categoria</option>
+          <OpcoesCategoria
+            categorias={categorias.filter((c) => c.id !== item.id)}
+            classificacoes={classificacoes}
+            tipo={item.tipo}
+          />
+        </Selecao>
+      )}
+      <div className="flex justify-end gap-2">
+        <Botao
+          type="button"
+          tamanho="sm"
+          variante="contorno"
+          autoFocus
+          onClick={aoFechar}
+          disabled={ocupado}
+        >
+          Cancelar
+        </Botao>
+        <Botao
+          type="button"
+          tamanho="sm"
+          onClick={confirmar}
+          disabled={ocupado || (emUso && !destino)}
+        >
+          {ocupado ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+          Excluir
+        </Botao>
+      </div>
+    </div>
+  );
+}
 
 /** Onde o financeiro monta a própria lista de classificações e categorias. */
 export function PlanoDeContas({
@@ -312,9 +426,6 @@ export function PlanoDeContas({
 }) {
   const [tipo, setTipo] = useState("despesa");
   const [exclusao, setExclusao] = useState<Exclusao | null>(null);
-  /* Começa vazio de propósito: com lançamentos em uso, o destino tem que
-     ser escolhido, inclusive quando a escolha é deixar sem categoria. */
-  const [destino, setDestino] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
   const grupos = agrupar(categorias, classificacoes, tipo, true);
@@ -342,32 +453,9 @@ export function PlanoDeContas({
 
   async function pedirExclusao(c: Categoria) {
     setOcupado(true);
-    const r = await usoDaCategoria(c.id);
+    const pedido = await prepararExclusao(c);
     setOcupado(false);
-    if (!r.ok) return toast.error(r.erro ?? "Não foi possível conferir o uso.");
-    setDestino("");
-    setExclusao({ alvo: "categoria", item: c, uso: r.uso ?? 0 });
-  }
-
-  async function confirmarExclusao() {
-    if (!exclusao) return;
-    setOcupado(true);
-    try {
-      if (exclusao.alvo === "classificacao") {
-        const r = await excluirClassificacao(exclusao.item.id);
-        if (!r.ok) return toast.error(r.erro ?? "Não foi possível excluir.");
-        aoExcluirClassificacao(exclusao.item.id);
-      } else {
-        const escolhido = destino === "nenhuma" ? null : destino || undefined;
-        const r = await excluirCategoria(exclusao.item.id, exclusao.item.tipo, escolhido);
-        if (!r.ok) return toast.error(r.erro ?? "Não foi possível excluir.");
-        aoExcluirCategoria(exclusao.item.id, escolhido ?? null);
-      }
-      toast.success(`"${exclusao.item.nome}" excluída.`);
-      setExclusao(null);
-    } finally {
-      setOcupado(false);
-    }
+    if (pedido) setExclusao(pedido);
   }
 
   return (
@@ -445,55 +533,16 @@ export function PlanoDeContas({
         </div>
 
         {exclusao && (
-          <div className="mx-6 mb-4 space-y-3 rounded-xl border border-perigo/35 bg-perigo/10 p-4 text-sm text-tinta">
-            <p>
-              Excluir <strong>{exclusao.item.nome}</strong>?{" "}
-              {exclusao.alvo === "classificacao"
-                ? exclusao.categorias > 0
-                  ? `${exclusao.categorias === 1 ? "A categoria dela continua" : `As ${exclusao.categorias} categorias dela continuam`} existindo, sem classificação. Nenhum lançamento muda.`
-                  : "Ela não tem categorias."
-                : exclusao.uso > 0
-                  ? `${exclusao.uso === 1 ? "1 lançamento usa" : `${exclusao.uso} lançamentos usam`} esta categoria. Para onde ${exclusao.uso === 1 ? "ele vai" : "eles vão"}?`
-                  : "Nenhum lançamento usa esta categoria."}
-            </p>
-            {exclusao.alvo === "categoria" && exclusao.uso > 0 && (
-              <Selecao
-                aria-label="Destino dos lançamentos"
-                value={destino}
-                onChange={(e) => setDestino(e.target.value)}
-              >
-                <option value="">Escolha o destino…</option>
-                <option value="nenhuma">Deixar sem categoria</option>
-                <OpcoesCategoria
-                  categorias={categorias.filter((c) => c.id !== exclusao.item.id)}
-                  classificacoes={classificacoes}
-                  tipo={tipo}
-                />
-              </Selecao>
-            )}
-            <div className="flex justify-end gap-2">
-              <Botao
-                type="button"
-                tamanho="sm"
-                variante="contorno"
-                onClick={() => setExclusao(null)}
-                disabled={ocupado}
-              >
-                Cancelar
-              </Botao>
-              <Botao
-                type="button"
-                tamanho="sm"
-                onClick={confirmarExclusao}
-                disabled={
-                  ocupado || (exclusao.alvo === "categoria" && exclusao.uso > 0 && !destino)
-                }
-              >
-                {ocupado ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                Excluir
-              </Botao>
-            </div>
-          </div>
+          <CaixaExclusao
+            key={exclusao.item.id}
+            className="mx-6 mb-4"
+            exclusao={exclusao}
+            categorias={categorias}
+            classificacoes={classificacoes}
+            aoFechar={() => setExclusao(null)}
+            aoExcluirClassificacao={aoExcluirClassificacao}
+            aoExcluirCategoria={aoExcluirCategoria}
+          />
         )}
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 pb-6">

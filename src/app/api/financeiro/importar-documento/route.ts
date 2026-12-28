@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pode, type Papel } from "@/lib/papeis";
 import { criarClienteAdmin, criarClienteServidor } from "@/lib/supabase/servidor";
+import { lerComGemini, mimeDoArquivo } from "@/lib/gemini";
 import { hoje } from "@/lib/tempo";
 import { lerOfx, type TransacaoOfx } from "@/lib/ofx";
 
@@ -180,29 +181,13 @@ export async function POST(req: Request) {
   }
 
   // 2. Caminho com Google Gemini API para fotos, PDFs, extratos e CSVs
-  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "").trim();
-  if (!apiKey) {
-    return NextResponse.json(
-      {
-        erro:
-          "Chave da API do Google Gemini não configurada (GEMINI_API_KEY). Cole sua chave no .env.local e nas variáveis da Hostinger para ativar a leitura por IA.",
-      },
-      { status: 503 },
-    );
-  }
-
   const buffer = Buffer.from(await arquivo.arrayBuffer());
   const ehTexto =
     nomeLower.endsWith(".csv") ||
     nomeLower.endsWith(".txt") ||
     arquivo.type.startsWith("text/");
 
-  let mimeType = arquivo.type || "application/octet-stream";
-  if (nomeLower.endsWith(".pdf")) mimeType = "application/pdf";
-  else if (nomeLower.endsWith(".jpg") || nomeLower.endsWith(".jpeg")) mimeType = "image/jpeg";
-  else if (nomeLower.endsWith(".png")) mimeType = "image/png";
-  else if (nomeLower.endsWith(".webp")) mimeType = "image/webp";
-  else if (nomeLower.endsWith(".heic")) mimeType = "image/heic";
+  const mimeType = mimeDoArquivo(arquivo);
 
   const dataHoje = hoje();
   const listaClientes = clientes
@@ -263,49 +248,9 @@ ${listaCategorias || "(nenhuma)"}`;
   }
 
   try {
-    const modelo = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resposta = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
-
-    if (!resposta.ok) {
-      const detalhe = await resposta.text();
-      console.error("[financeiro/importar-documento] Gemini erro:", resposta.status, detalhe.slice(0, 400));
-      return NextResponse.json(
-        {
-          erro:
-            resposta.status === 400 || resposta.status === 403
-              ? "Chave da API do Google Gemini inválida ou sem permissão. Verifique GEMINI_API_KEY."
-              : `A API do Google retornou erro (${resposta.status}). Tente novamente em instantes.`,
-        },
-        { status: 502 },
-      );
-    }
-
-    const dados = (await resposta.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const textoBruto = dados.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    const limpo = textoBruto.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-
-    let parsed: { lancamentos?: Record<string, unknown>[] };
-    try {
-      parsed = JSON.parse(limpo);
-    } catch {
-      return NextResponse.json(
-        { erro: "Não foi possível interpretar o retorno da IA para este documento. Tente uma foto mais nítida ou PDF." },
-        { status: 422 },
-      );
-    }
+    const lido = await lerComGemini("financeiro/importar-documento", parts);
+    if (!lido.ok) return NextResponse.json({ erro: lido.erro }, { status: lido.status });
+    const parsed = lido.dados as { lancamentos?: Record<string, unknown>[] };
 
     const clienteIdsValidos = new Set(clientes.map((c) => c.id));
     const catIdsValidos = new Set(categorias.map((c) => c.id));

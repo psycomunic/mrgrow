@@ -20,7 +20,7 @@ import type { Lancamento } from "@/lib/financeiro";
 import type { LancamentoExtraido } from "@/app/api/financeiro/importar-documento/route";
 import { importarLancamentosEmLote, type ItemImportacao } from "./acoes";
 import { buscarCorrespondencias } from "./acoes-contas";
-import { lerValor } from "./contas";
+import { lerValor } from "@/lib/valor";
 import { DECIDIR, type Candidato, type SaldoConta } from "@/lib/conciliacao";
 import { dataCurta } from "@/lib/utils";
 import {
@@ -325,6 +325,7 @@ export function ModalImportarExtrato({
         id: it.vinculo ?? `imp-local-${Date.now()}-${idx}`,
         conta_id: contaId,
         conciliado_em: contaId && it.status === "pago" ? new Date().toISOString() : null,
+        pessoal_de: null,
         descricao: it.candidatos.find((c) => c.id === it.vinculo)?.descricao ?? it.descricao,
         cliente: it.cliente_id ? cliMap.get(it.cliente_id) ?? null : null,
         cliente_id: it.cliente_id,

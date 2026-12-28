@@ -18,6 +18,7 @@ export type DadosLancamento = {
   forma_pagamento: string;
   categoria_id: string | null;
   cliente_id: string | null;
+  conta_id: string | null;
   /** Caminho do comprovante no Storage — o arquivo já subiu antes daqui. */
   comprovante: string | null;
   observacoes: string;
@@ -27,7 +28,10 @@ export type DadosLancamento = {
 const TIPOS = ["receita", "despesa"];
 const STATUS = ["pendente", "previsto", "pago", "atrasado", "cancelado"];
 
-function validar(d: DadosLancamento): string | null {
+/** O extrato informa a conta uma vez só, para o arquivo inteiro. */
+type SemConta = Omit<DadosLancamento, "conta_id">;
+
+function validar(d: SemConta): string | null {
   if (!d.descricao.trim()) return "Informe a descrição.";
   if (d.descricao.trim().length > 200) return "A descrição ficou longa demais.";
   if (!TIPOS.includes(d.tipo)) return "Tipo inválido.";
@@ -54,7 +58,7 @@ function validar(d: DadosLancamento): string | null {
   return null;
 }
 
-function paraBanco(d: DadosLancamento) {
+function paraBanco(d: SemConta) {
   const pago = d.status === "pago";
   return {
     descricao: d.descricao.trim(),
@@ -92,11 +96,15 @@ export async function criarLancamento(d: DadosLancamento): Promise<Resultado> {
     if (!(await fkDaOrganizacao(db, "clientes", d.cliente_id, sessao.organizacaoId))) {
       return { ok: false, demo: false, erro: "Cliente não encontrado." };
     }
+    if (!(await fkDaOrganizacao(db, "contas_bancarias", d.conta_id, sessao.organizacaoId))) {
+      return { ok: false, demo: false, erro: "Conta não encontrada." };
+    }
 
     const { error } = await db.from("lancamentos").insert({
       organizacao_id: sessao.organizacaoId,
       criado_por: sessao.usuarioId,
       ...paraBanco(d),
+      conta_id: d.conta_id || null,
     });
 
     if (error) return falha("criarLancamento", error, "Não foi possível criar o lançamento.");
@@ -120,13 +128,16 @@ export async function atualizarLancamento(id: string, d: DadosLancamento): Promi
     if (!(await fkDaOrganizacao(db, "clientes", d.cliente_id, sessao.organizacaoId))) {
       return { ok: false, demo: false, erro: "Cliente não encontrado." };
     }
+    if (!(await fkDaOrganizacao(db, "contas_bancarias", d.conta_id, sessao.organizacaoId))) {
+      return { ok: false, demo: false, erro: "Conta não encontrada." };
+    }
 
     /* `.select("id")` não é enfeite: sem ele, um id inexistente ou de outra
        organização devolve zero linhas afetadas sem erro — e a tela mostraria
        "salvo" para uma escrita que não aconteceu. */
     const { data, error } = await db
       .from("lancamentos")
-      .update(paraBanco(d))
+      .update({ ...paraBanco(d), conta_id: d.conta_id || null })
       .eq("id", id)
       .eq("organizacao_id", sessao.organizacaoId)
       .select("id");
@@ -202,7 +213,7 @@ export type ResultadoImportacaoLote = Resultado & {
   ignorados?: number;
 };
 
-export type ItemImportacao = DadosLancamento & {
+export type ItemImportacao = SemConta & {
   id_extrato: string | null;
   /** Lançamento existente que esta linha paga; nulo cria um novo. */
   lancamento_id: string | null;

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Search, X } from "lucide-react";
 import { Selecao } from "@/components/ui/campo";
 import { brl, cn } from "@/lib/utils";
-import { FORMAS_PAGAMENTO, ROTULO_FORMA, STATUS_LANCAMENTO } from "@/lib/rotulos";
+import { STATUS_LANCAMENTO } from "@/lib/rotulos";
 import { limitesDoMes } from "@/lib/resumo";
 import { agrupar, type Categoria, type Classificacao } from "@/lib/plano-contas";
 
@@ -164,6 +164,7 @@ export function BarraFiltros({
   categorias,
   classificacoes,
   contas,
+  formas,
   encontrados,
   resumoFiltro,
   acao,
@@ -174,6 +175,7 @@ export function BarraFiltros({
   categorias: Categoria[];
   classificacoes: Classificacao[];
   contas: { id: string; nome: string }[];
+  formas: { valor: string; rotulo: string }[];
   encontrados: number;
   resumoFiltro?: ResumoFiltro;
   acao?: React.ReactNode;
@@ -343,9 +345,9 @@ export function BarraFiltros({
           className="h-9 w-auto text-xs"
         >
           <option value="todos">Qualquer forma</option>
-          {FORMAS_PAGAMENTO.map((f) => (
-            <option key={f} value={f}>
-              {ROTULO_FORMA[f]}
+          {formas.map((f) => (
+            <option key={f.valor} value={f.valor}>
+              {f.rotulo}
             </option>
           ))}
         </Selecao>

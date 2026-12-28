@@ -12,6 +12,8 @@ import {
   type Sugestao,
 } from "@/lib/conciliacao";
 import { carregarFinanceiro } from "@/lib/financeiro";
+import { PAPEIS_COM_AREA_PESSOAL } from "@/lib/papeis";
+import type { Categoria } from "@/lib/plano-contas";
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const recusa = (erro: string) => ({ ok: false, demo: false, erro }) as const;
@@ -229,5 +231,76 @@ export async function desfazerConciliacao(id: string): Promise<Resultado> {
     return { ok: true, demo: false };
   } catch (e) {
     return falha("desfazerConciliacao", e, "Não foi possível desfazer.");
+  }
+}
+
+const RETIRADA = "Retirada de sócio";
+
+/**
+ * Diz que uma despesa paga pela agência é de um sócio, ou desfaz (`null`).
+ *
+ * Na agência ela vira retirada. Para a pessoa, aparece em "Minhas
+ * finanças" esperando o aceite: daqui ninguém grava na área dela.
+ */
+export async function marcarPessoal(
+  id: string,
+  socioId: string | null,
+): Promise<Resultado & { categoria?: Categoria }> {
+  const ctx = await contextoDeAcao("financeiro", "editar");
+  const base = { nome: RETIRADA, tipo: "despesa", classificacao_id: null };
+  if (ctx.estado === "demo") {
+    return { ok: true, demo: true, categoria: socioId ? { id: "demo-retirada", ...base } : undefined };
+  }
+  if (ctx.estado === "negado") return recusa(ctx.erro);
+  const org = ctx.sessao.organizacaoId;
+  try {
+    let categoria: Categoria | undefined;
+    if (socioId) {
+      const { data: socio } = await ctx.db
+        .from("membros_organizacao")
+        .select("usuario_id")
+        .eq("organizacao_id", org)
+        .eq("usuario_id", socioId)
+        .eq("ativo", true)
+        .in("papel", PAPEIS_COM_AREA_PESSOAL)
+        .maybeSingle();
+      if (!socio) return recusa("Esta pessoa não tem área pessoal.");
+
+      const colunas = "id, nome, tipo, classificacao_id";
+      const { data: existente, error: erroBusca } = await ctx.db
+        .from("categorias_financeiras")
+        .select(colunas)
+        .eq("organizacao_id", org)
+        .eq("tipo", "despesa")
+        .ilike("nome", RETIRADA)
+        .limit(1)
+        .maybeSingle();
+      if (erroBusca) return falha("marcarPessoal/categoria", erroBusca, "Não foi possível salvar.");
+      if (existente) categoria = existente as Categoria;
+      else {
+        const { data, error } = await ctx.db
+          .from("categorias_financeiras")
+          .insert({ organizacao_id: org, nome: RETIRADA, tipo: "despesa" })
+          .select(colunas)
+          .single();
+        if (error) return falha("marcarPessoal/criar", error, "Não foi possível salvar.");
+        categoria = data as Categoria;
+      }
+    }
+
+    const { data, error } = await ctx.db
+      .from("lancamentos")
+      .update({ pessoal_de: socioId, categoria_id: categoria?.id ?? null })
+      .eq("id", id)
+      .eq("organizacao_id", org)
+      .eq("tipo", "despesa")
+      .select("id");
+    if (error) return falha("marcarPessoal", error, "Não foi possível salvar.");
+    if (!data?.length) return recusa("Lançamento não encontrado.");
+    revalidatePath("/painel/financeiro");
+    revalidatePath("/painel/minhas-financas");
+    return { ok: true, demo: false, categoria };
+  } catch (e) {
+    return falha("marcarPessoal", e, "Não foi possível salvar.");
   }
 }

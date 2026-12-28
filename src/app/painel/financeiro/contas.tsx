@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Archive, Check, Landmark, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
+import type { Categoria } from "@/lib/plano-contas";
+import { lerValor } from "@/lib/valor";
 import { Botao } from "@/components/ui/botao";
 import { Campo, Entrada, Selecao } from "@/components/ui/campo";
 import { Sobreposicao } from "@/components/ui/sobreposicao";
@@ -10,7 +12,7 @@ import { brl, cn, dataCompleta } from "@/lib/utils";
 import { hoje } from "@/lib/tempo";
 import { diferenca, type SaldoConta } from "@/lib/conciliacao";
 import type { Lancamento } from "@/lib/financeiro";
-import { arquivarConta, conciliar, desfazerConciliacao, salvarConta } from "./acoes-contas";
+import { arquivarConta, conciliar, desfazerConciliacao, marcarPessoal, salvarConta } from "./acoes-contas";
 
 function Janela({
   titulo,
@@ -43,23 +45,18 @@ function Janela({
   );
 }
 
-/** Lê "1.234,56" e "1234.56"; vazio ou texto vira NaN, e não zero. */
-export function lerValor(t: string) {
-  const s = t.trim();
-  if (!s) return NaN;
-  return Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
-}
-
 export function DialogoConta({
   conta,
+  nomeInicial = "",
   aoFechar,
   aoSalvar,
 }: {
   conta: SaldoConta | null;
+  nomeInicial?: string;
   aoFechar: () => void;
   aoSalvar: (c: SaldoConta) => void;
 }) {
-  const [nome, setNome] = useState(conta?.nome ?? "");
+  const [nome, setNome] = useState(conta?.nome ?? nomeInicial);
   const [banco, setBanco] = useState(conta?.instituicao ?? "");
   const [saldo, setSaldo] = useState(String(conta?.saldo_inicial ?? 0).replace(".", ","));
   const [em, setEm] = useState(conta?.saldo_inicial_em ?? `${hoje().slice(0, 7)}-01`);
@@ -216,12 +213,16 @@ export function PainelContas({
 export function DialogoConciliar({
   lancamento: l,
   contas,
+  socios,
+  aoMarcarPessoal,
   aoFechar,
   aoSalvar,
   aoEditar,
 }: {
   lancamento: Lancamento;
   contas: SaldoConta[];
+  socios: { id: string; nome: string }[];
+  aoMarcarPessoal: (l: Lancamento, categoria?: Categoria) => void;
   aoFechar: () => void;
   aoSalvar: (l: Lancamento) => void;
   aoEditar: () => void;
@@ -238,6 +239,25 @@ export function DialogoConciliar({
       if (!r.ok) return setErro(r.erro ?? "Não foi possível salvar.");
       aoSalvar(novo);
       toast.success(aviso);
+      aoFechar();
+    } catch {
+      setErro("Falha de rede. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function marcar(socio: string | null) {
+    setErro(null);
+    setSalvando(true);
+    try {
+      const r = await marcarPessoal(l.id, socio);
+      if (!r.ok) return setErro(r.erro ?? "Não foi possível salvar.");
+      aoMarcarPessoal(
+        { ...l, pessoal_de: socio, categoria_id: r.categoria?.id ?? null, categoria: r.categoria?.nome ?? null },
+        r.categoria,
+      );
+      toast.success(socio ? "Marcado como gasto pessoal." : "Voltou a ser da agência. Escolha a categoria.");
       aoFechar();
     } catch {
       setErro("Falha de rede. Tente novamente.");
@@ -265,6 +285,29 @@ export function DialogoConciliar({
           <Entrada aria-label="Data no banco" type="date" value={em} onChange={(e) => setEm(e.target.value)} />
         </Campo>
       </div>
+      {l.tipo === "despesa" && socios.length > 0 && (
+        <Campo
+          className="mt-4"
+          rotulo="De quem é este gasto?"
+          dica={
+            l.pessoal_de
+              ? "Na agência conta como retirada de sócio."
+              : "Se for pessoal, vira retirada de sócio e aparece em Minhas finanças da pessoa."
+          }
+        >
+          <Selecao
+            aria-label="De quem é este gasto?"
+            value={l.pessoal_de ?? ""}
+            disabled={salvando}
+            onChange={(e) => marcar(e.target.value || null)}
+          >
+            <option value="">Da agência</option>
+            {socios.map((s) => (
+              <option key={s.id} value={s.id}>Pessoal de {s.nome}</option>
+            ))}
+          </Selecao>
+        </Campo>
+      )}
       {!contas.length && <p className="mt-3 text-xs text-alerta">Cadastre uma conta primeiro, em Contas e conciliação.</p>}
       {erro && <p className="mt-3 text-xs text-perigo">{erro}</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">

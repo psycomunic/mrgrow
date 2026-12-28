@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { slugLivre } from "@/lib/slug-cliente";
 import { contextoDeAcao, falha, type Banco, type Resultado } from "@/lib/acoes";
 
 export type { Resultado };
@@ -216,24 +217,6 @@ export async function atualizarCliente(id: string, d: DadosCliente): Promise<Res
   }
 }
 
-/**
- * Slug a partir do nome: é ele que forma o endereço da ficha.
- *
- * Mesma regra da função `gerar_slug` do banco, refeita aqui porque o
- * slug precisa existir antes do insert — e porque conferir a
- * disponibilidade no cliente dá erro melhor que uma violação de índice
- * único chegando crua do Postgres.
- */
-function gerarSlug(nome: string) {
-  return nome
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-}
-
 export async function criarCliente(d: DadosCliente): Promise<Resultado & { slug?: string }> {
   const erro = validar(d);
   if (erro) return { ok: false, demo: false, erro };
@@ -243,22 +226,9 @@ export async function criarCliente(d: DadosCliente): Promise<Resultado & { slug?
   if (ctx.estado === "negado") return { ok: false, demo: false, erro: ctx.erro };
   const { sessao, db } = ctx;
 
-  const base = gerarSlug(d.nome);
-  if (!base) return { ok: false, demo: false, erro: "O nome precisa ter letras ou números." };
-
   try {
-    /* O índice é único por organização, então dois clientes de nome
-       parecido colidiriam. Um sufixo numérico resolve sem pedir nada a
-       quem cadastra. */
-    const { data: usados } = await db
-      .from("clientes")
-      .select("slug")
-      .eq("organizacao_id", sessao.organizacaoId)
-      .like("slug", `${base}%`);
-
-    const ocupados = new Set(((usados ?? []) as { slug: string }[]).map((x) => x.slug));
-    let slug = base;
-    for (let i = 2; ocupados.has(slug); i++) slug = `${base}-${i}`;
+    const slug = await slugLivre(db, sessao.organizacaoId, d.nome);
+    if (!slug) return { ok: false, demo: false, erro: "O nome precisa ter letras ou números." };
 
     const contatoId = await salvarContato(db, sessao.organizacaoId, null, d.nome.trim(), d);
 

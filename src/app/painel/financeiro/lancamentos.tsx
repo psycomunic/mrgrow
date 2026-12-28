@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -22,17 +22,10 @@ import {
   TrendingDown,
   TrendingUp,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/ui/botao";
 import { Sobreposicao } from "@/components/ui/sobreposicao";
-import {
-  EnvioArquivo,
-  type ArquivoAnexado,
-} from "@/components/painel/envio-arquivo";
-import { Campo, Entrada, AreaTexto, Selecao } from "@/components/ui/campo";
-import { SelecaoComOutro } from "@/components/ui/selecao-com-outro";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { GraficoArea } from "@/components/painel/grafico-area";
 import { Tabela, Cabecalhos, Linha, Celula } from "@/components/painel/tabela";
@@ -56,17 +49,13 @@ import {
 import { ModalImportarExtrato } from "./importar-extrato";
 import { hoje } from "@/lib/tempo";
 import {
-  criarLancamento,
-  atualizarLancamento,
   excluirLancamento,
   marcarPago,
-  type DadosLancamento,
 } from "./acoes";
-import { FORMAS_PAGAMENTO, ROTULO_FORMA } from "@/lib/rotulos";
+import { opcoesDeForma, ROTULO_FORMA, type FormaPagamento } from "@/lib/formas-pagamento";
+import { DialogoLancamento } from "./dialogo-lancamento";
 import type { Lancamento } from "@/lib/financeiro";
 import {
-  aoEscolherCategoria,
-  aoEscolherClassificacao,
   comItem,
   nomeDaClassificacao,
   SEM_CLASSIFICACAO,
@@ -80,7 +69,6 @@ import {
   DialogoCriar,
   PlanoDeContas,
   SelecaoCategoria,
-  SelecaoClassificacao,
   type PedidoCriar,
 } from "./plano-contas";
 
@@ -102,44 +90,6 @@ const BARRA: Record<string, string> = {
 /** De quantas em quantas linhas a tabela cresce. */
 const PAGINA = 40;
 
-function vazio(): DadosLancamento {
-  return {
-    descricao: "",
-    tipo: "receita",
-    status: "pendente",
-    valor: 0,
-    valor_pago: 0,
-    vencimento: hoje(),
-    /* Competência começa no primeiro dia do mês do vencimento: é o caso
-       comum, e quem precisa de outro mês troca em um clique. */
-    competencia: hoje().slice(0, 8) + "01",
-    pago_em: null,
-    forma_pagamento: "",
-    categoria_id: null,
-    cliente_id: null,
-    comprovante: null,
-    observacoes: "",
-  };
-}
-
-function doLancamento(l: Lancamento): DadosLancamento {
-  return {
-    descricao: l.descricao,
-    tipo: l.tipo,
-    status: l.status,
-    valor: l.valor,
-    valor_pago: l.valor_pago,
-    vencimento: l.vencimento,
-    competencia: l.competencia,
-    pago_em: l.pago_em,
-    forma_pagamento: l.forma_pagamento ?? "",
-    categoria_id: l.categoria_id,
-    cliente_id: l.cliente_id,
-    comprovante: l.comprovante,
-    observacoes: l.observacoes ?? "",
-  };
-}
-
 /** Chave "AAAA-MM" lida do texto, sem passar por Date e sem risco de fuso. */
 function mesDe(iso: string) {
   const m = /^(\d{4})-(\d{2})/.exec(iso);
@@ -148,23 +98,31 @@ function mesDe(iso: string) {
 
 export function Lancamentos({
   lancamentos: iniciais,
-  clientes,
+  clientes: clientesIniciais,
   categorias: categoriasIniciais,
   classificacoes: classificacoesIniciais,
   contas: contasIniciais,
+  formas: formasIniciais,
+  socios,
 }: {
   lancamentos: Lancamento[];
   clientes: { id: string; nome: string }[];
   categorias: Categoria[];
   classificacoes: Classificacao[];
   contas: SaldoConta[];
+  formas: FormaPagamento[];
+  /** Quem tem área pessoal, para receber despesas que são dele. */
+  socios: { id: string; nome: string }[];
 }) {
   const [lancamentos, setLancamentos] = useState(iniciais);
   const [categorias, setCategorias] = useState(categoriasIniciais);
   const [classificacoes, setClassificacoes] = useState(classificacoesIniciais);
   const [contas, setContas] = useState(contasIniciais);
+  const [clientes, setClientes] = useState(clientesIniciais);
+  const [formas, setFormas] = useState(formasIniciais);
   const [pedidoConta, setPedidoConta] = useState<{
     conta: SaldoConta | null;
+    nome?: string;
     aoCriar?: (id: string) => void;
   } | null>(null);
   const [conciliando, setConciliando] = useState<Lancamento | null>(null);
@@ -209,6 +167,37 @@ export function Lancamentos({
      distância, então o clique errado acontece. */
   const [baixando, setBaixando] = useState<Lancamento | null>(null);
 
+  /* Mudanças no plano de contas, iguais vindas da janela dele ou do
+     formulário do lançamento. */
+  const doPlano = {
+    aoMudarClassificacao: (c: Classificacao) => setClassificacoes((x) => comItem(x, c)),
+    aoMudarCategoria: (c: Categoria) => {
+      setCategorias((x) => comItem(x, c));
+      setLancamentos((x) =>
+        x.map((l) => (l.categoria_id === c.id ? { ...l, categoria: c.nome } : l)),
+      );
+    },
+    aoExcluirClassificacao: (id: string) => {
+      setClassificacoes((x) => x.filter((c) => c.id !== id));
+      setCategorias((x) =>
+        x.map((c) => (c.classificacao_id === id ? { ...c, classificacao_id: null } : c)),
+      );
+    },
+    aoExcluirCategoria: (id: string, destino: string | null) => {
+      const nome = categorias.find((c) => c.id === destino)?.nome ?? null;
+      setCategorias((x) => x.filter((c) => c.id !== id));
+      setLancamentos((x) =>
+        x.map((l) =>
+          l.categoria_id === id ? { ...l, categoria_id: destino, categoria: nome } : l,
+        ),
+      );
+    },
+  };
+  const formasUsadas = useMemo(
+    () => [...new Set(lancamentos.map((l) => l.forma_pagamento))],
+    [lancamentos],
+  );
+
   // Sincroniza com o que o servidor devolve depois de gravar.
   if (iniciais !== doServidor) {
     setDoServidor(iniciais);
@@ -216,6 +205,8 @@ export function Lancamentos({
     setCategorias(categoriasIniciais);
     setClassificacoes(classificacoesIniciais);
     setContas(contasIniciais);
+    setClientes(clientesIniciais);
+    setFormas(formasIniciais);
   }
 
   /* Corte do período em texto: comparar "2026-08-26" >= "2026-06-01" resolve
@@ -1469,6 +1460,7 @@ export function Lancamentos({
           categorias={categorias}
           classificacoes={classificacoes}
           contas={contas}
+          formas={opcoesDeForma(formas, formasUsadas)}
           encontrados={visiveis.length}
           resumoFiltro={resumoFiltrado}
         />
@@ -1581,6 +1573,11 @@ export function Lancamentos({
                             : "Conciliar / revisar"}
                         </button>
                       )}
+                      {l.pessoal_de && (
+                        <span className="mt-1 block text-[11px] whitespace-nowrap text-cinza">
+                          Pessoal de {socios.find((s) => s.id === l.pessoal_de)?.nome ?? "sócio"}
+                        </span>
+                      )}
                     </Celula>
                     <Celula
                       className={`text-right font-display font-bold whitespace-nowrap ${
@@ -1686,26 +1683,39 @@ export function Lancamentos({
         />
       )}
 
-      {criando && (
-        <Dialogo
+      {(criando || editando) && (
+        <DialogoLancamento
+          key={editando?.id ?? "novo"}
+          lancamento={editando ?? undefined}
           clientes={clientes}
           categorias={categorias}
           classificacoes={classificacoes}
-          aoPedirCriar={setPedidoCriar}
-          aoFechar={() => setCriando(false)}
-          aoSalvar={(l) => setLancamentos((x) => [l, ...x])}
-        />
-      )}
-      {editando && (
-        <Dialogo
-          clientes={clientes}
-          categorias={categorias}
-          classificacoes={classificacoes}
-          aoPedirCriar={setPedidoCriar}
-          lancamento={editando}
-          aoFechar={() => setEditando(null)}
+          contas={contas}
+          formas={formas}
+          formasUsadas={formasUsadas}
+          {...doPlano}
+          aoCriarCliente={(c) => setClientes((x) => comItem(x, c))}
+          aoMudarForma={(f) => {
+            const antes = formas.find((x) => x.id === f.id)?.nome;
+            setFormas((x) => comItem(x, f));
+            if (antes && antes !== f.nome) {
+              setLancamentos((x) =>
+                x.map((l) =>
+                  l.forma_pagamento === antes ? { ...l, forma_pagamento: f.nome } : l,
+                ),
+              );
+            }
+          }}
+          aoExcluirForma={(id) => setFormas((x) => x.filter((f) => f.id !== id))}
+          aoPedirConta={(nome, aoCriar) => setPedidoConta({ conta: null, nome, aoCriar })}
+          aoFechar={() => {
+            setCriando(false);
+            setEditando(null);
+          }}
           aoSalvar={(l) =>
-            setLancamentos((x) => x.map((i) => (i.id === l.id ? l : i)))
+            setLancamentos((x) =>
+              editando ? x.map((i) => (i.id === l.id ? l : i)) : [l, ...x],
+            )
           }
         />
       )}
@@ -1716,28 +1726,7 @@ export function Lancamentos({
           classificacoes={classificacoes}
           aoFechar={() => setPlanoAberto(false)}
           aoPedirCriar={setPedidoCriar}
-          aoMudarClassificacao={(c) => setClassificacoes((x) => comItem(x, c))}
-          aoMudarCategoria={(c) => {
-            setCategorias((x) => comItem(x, c));
-            setLancamentos((x) =>
-              x.map((l) => (l.categoria_id === c.id ? { ...l, categoria: c.nome } : l)),
-            );
-          }}
-          aoExcluirClassificacao={(id) => {
-            setClassificacoes((x) => x.filter((c) => c.id !== id));
-            setCategorias((x) =>
-              x.map((c) => (c.classificacao_id === id ? { ...c, classificacao_id: null } : c)),
-            );
-          }}
-          aoExcluirCategoria={(id, destino) => {
-            const nome = categorias.find((c) => c.id === destino)?.nome ?? null;
-            setCategorias((x) => x.filter((c) => c.id !== id));
-            setLancamentos((x) =>
-              x.map((l) =>
-                l.categoria_id === id ? { ...l, categoria_id: destino, categoria: nome } : l,
-              ),
-            );
-          }}
+          {...doPlano}
         />
       )}
 
@@ -1745,6 +1734,11 @@ export function Lancamentos({
         <DialogoConciliar
           lancamento={conciliando}
           contas={contas}
+          socios={socios}
+          aoMarcarPessoal={(l, c) => {
+            if (c) setCategorias((x) => comItem(x, c));
+            setLancamentos((x) => x.map((i) => (i.id === l.id ? l : i)));
+          }}
           aoFechar={() => setConciliando(null)}
           aoEditar={() => {
             setEditando(conciliando);
@@ -1758,6 +1752,7 @@ export function Lancamentos({
       {pedidoConta && (
         <DialogoConta
           conta={pedidoConta.conta}
+          nomeInicial={pedidoConta.nome}
           aoFechar={() => setPedidoConta(null)}
           aoSalvar={(c) => {
             /* Editando, os saldos certos chegam do servidor em seguida. */
@@ -1800,367 +1795,6 @@ function Acao({
     >
       {children}
     </button>
-  );
-}
-
-function Dialogo({
-  clientes,
-  categorias,
-  classificacoes,
-  aoPedirCriar,
-  lancamento,
-  aoFechar,
-  aoSalvar,
-}: {
-  clientes: { id: string; nome: string }[];
-  categorias: Categoria[];
-  classificacoes: Classificacao[];
-  aoPedirCriar: (p: PedidoCriar) => void;
-  lancamento?: Lancamento;
-  aoFechar: () => void;
-  aoSalvar: (l: Lancamento) => void;
-}) {
-  const [d, setD] = useState<DadosLancamento>(() =>
-    lancamento ? doLancamento(lancamento) : vazio(),
-  );
-  /* O anexo é estado à parte do formulário: o arquivo já subiu, e o que
-     entra em `d.comprovante` é só o caminho. Guardar o objeto aqui é o
-     que permite mostrar nome e tamanho sem ir ao banco. */
-  const [anexo, setAnexo] = useState<ArquivoAnexado | null>(
-    lancamento?.comprovante
-      ? {
-          id: null,
-          nome: lancamento.comprovante_nome ?? "Comprovante",
-          caminho: lancamento.comprovante,
-          mime: "",
-          tamanho: 0,
-          url: null,
-        }
-      : null,
-  );
-  const [classificacaoId, setClassificacaoId] = useState<string | null>(
-    () => categorias.find((c) => c.id === lancamento?.categoria_id)?.classificacao_id ?? null,
-  );
-  const marcacao = {
-    tipo: d.tipo,
-    classificacao_id: classificacaoId,
-    categoria_id: d.categoria_id,
-  };
-  const marcar = (m: { classificacao_id: string | null; categoria_id: string | null }) => {
-    setClassificacaoId(m.classificacao_id);
-    setD((x) => ({ ...x, categoria_id: m.categoria_id }));
-  };
-  const [erro, setErro] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-
-  useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === "Escape") aoFechar();
-    };
-    document.addEventListener("keydown", aoTeclar);
-    return () => document.removeEventListener("keydown", aoTeclar);
-  }, [aoFechar]);
-
-  const focar = useCallback((el: HTMLInputElement | null) => el?.focus(), []);
-
-  async function enviar(e: React.FormEvent) {
-    e.preventDefault();
-    setEnviando(true);
-    const r = lancamento
-      ? await atualizarLancamento(lancamento.id, d)
-      : await criarLancamento(d);
-    setEnviando(false);
-
-    if (!r.ok) return setErro(r.erro ?? "Não foi possível salvar.");
-
-    aoSalvar({
-      id: lancamento?.id ?? `local-${Date.now()}`,
-      descricao: d.descricao,
-      cliente:
-        clientes.find((c) => c.id === d.cliente_id)?.nome ??
-        lancamento?.cliente ??
-        null,
-      cliente_id: d.cliente_id,
-      tipo: d.tipo,
-      status: d.status,
-      valor: d.valor,
-      vencimento: d.vencimento,
-      pago_em: d.status === "pago" ? d.pago_em : null,
-      observacoes: d.observacoes || null,
-      competencia: d.competencia,
-      valor_pago: d.status === "pago" ? d.valor_pago || d.valor : 0,
-      forma_pagamento: d.forma_pagamento || null,
-      categoria_id: d.categoria_id,
-      categoria: categorias.find((c) => c.id === d.categoria_id)?.nome ?? null,
-      conta_id: lancamento?.conta_id ?? null,
-      conciliado_em: lancamento?.conciliado_em ?? null,
-      comprovante: d.comprovante,
-      comprovante_nome: anexo?.nome ?? lancamento?.comprovante_nome ?? null,
-    });
-    toast.success(
-      r.demo
-        ? "Lançamento salvo (não persistido: demonstração)."
-        : "Lançamento salvo.",
-    );
-    aoFechar();
-  }
-
-  return (
-    <Sobreposicao
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-tinta/25 p-4 backdrop-blur-sm"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) aoFechar();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={lancamento ? "Editar lançamento" : "Novo lançamento"}
-        className="my-auto w-full max-w-xl overflow-hidden rounded-xl bg-carta shadow-concha"
-      >
-        <div className="flex items-center justify-between border-b border-borda px-6 py-4">
-          <h2 className="font-display text-lg font-bold text-tinta">
-            {lancamento ? "Editar lançamento" : "Novo lançamento"}
-          </h2>
-          <button
-            onClick={aoFechar}
-            aria-label="Fechar"
-            className="rounded-full p-1.5 text-cinza transition-colors hover:bg-nevoa hover:text-tinta foco-anel"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <form onSubmit={enviar} className="space-y-4 p-6" noValidate>
-          <Campo rotulo="Descrição">
-            <Entrada
-              ref={focar}
-              value={d.descricao}
-              onChange={(e) =>
-                setD((x) => ({ ...x, descricao: e.target.value }))
-              }
-              placeholder="Ex.: Fee mensal · Vitrine Prime"
-            />
-          </Campo>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Tipo">
-              <Selecao
-                value={d.tipo}
-                onChange={(e) => {
-                  /* Cada tipo tem a sua lista: a categoria antiga não serve. */
-                  setClassificacaoId(null);
-                  setD((x) => ({ ...x, tipo: e.target.value, categoria_id: null }));
-                }}
-              >
-                <option value="receita">Receita</option>
-                <option value="despesa">Despesa</option>
-              </Selecao>
-            </Campo>
-            <Campo rotulo="Valor previsto (R$)" dica="Valor esperado na competência">
-              <Entrada
-                inputMode="decimal"
-                value={String(d.valor)}
-                onChange={(e) =>
-                  setD((x) => ({
-                    ...x,
-                    valor: Number(e.target.value.replace(",", ".")) || 0,
-                  }))
-                }
-              />
-            </Campo>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Vencimento">
-              <Entrada
-                type="date"
-                value={d.vencimento}
-                onChange={(e) =>
-                  setD((x) => ({ ...x, vencimento: e.target.value }))
-                }
-              />
-            </Campo>
-            <Campo rotulo="Status">
-              <Selecao
-                value={d.status}
-                onChange={(e) =>
-                  setD((x) => ({ ...x, status: e.target.value }))
-                }
-              >
-                <option value="pendente">Pendente</option>
-                <option value="previsto">Previsto</option>
-                <option value="pago">Pago</option>
-                <option value="atrasado">Atrasado</option>
-                <option value="cancelado">Cancelado</option>
-              </Selecao>
-            </Campo>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {/* Competência decide a que mês o valor pertence no resultado;
-                vencimento decide quando o dinheiro entra no caixa. Um fee
-                de setembro pago em outubro conta nos dois lugares certos. */}
-            <Campo rotulo="Competência" dica="Mês a que o valor se refere">
-              <Entrada
-                type="date"
-                value={d.competencia}
-                onChange={(e) =>
-                  setD((x) => ({ ...x, competencia: e.target.value }))
-                }
-              />
-            </Campo>
-            <Campo rotulo="Forma de pagamento" dica="Opcional">
-              <SelecaoComOutro
-                chaveStorage="financeiro_forma_pagamento"
-                valor={d.forma_pagamento}
-                aoMudar={(v) => setD((x) => ({ ...x, forma_pagamento: v }))}
-                opcoes={[
-                  { valor: "", rotulo: "Não informada" },
-                  ...FORMAS_PAGAMENTO.map((f) => ({
-                    valor: f,
-                    rotulo: ROTULO_FORMA[f],
-                  })),
-                ]}
-                placeholderOutro="Ex.: Asaas, Link de pagamento, Dinheiro…"
-                rotuloAdicionar="+ Adicionar outra forma…"
-                className="w-full rounded-full border border-borda bg-nevoa px-4 py-2.5 text-sm text-tinta transition-colors hover:border-borda-forte foco-anel"
-              />
-            </Campo>
-          </div>
-
-          {/* Só quando está pago: perguntar quando e quanto entrou num
-              lançamento pendente não faz sentido e só ocupa a tela. */}
-          {d.status === "pago" && (
-            <div className="grid gap-4 rounded-md border border-borda bg-nevoa p-4 sm:grid-cols-2">
-              <Campo rotulo="Pago em">
-                <Entrada
-                  type="date"
-                  value={d.pago_em ?? ""}
-                  onChange={(e) =>
-                    setD((x) => ({ ...x, pago_em: e.target.value || null }))
-                  }
-                />
-              </Campo>
-              <Campo rotulo="Valor pago (R$)" dica="Em branco quita o total">
-                <Entrada
-                  inputMode="decimal"
-                  value={d.valor_pago ? String(d.valor_pago) : ""}
-                  onChange={(e) =>
-                    setD((x) => ({
-                      ...x,
-                      valor_pago: Number(e.target.value.replace(",", ".")) || 0,
-                    }))
-                  }
-                  placeholder={String(d.valor)}
-                />
-              </Campo>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {clientes.length > 0 && (
-              <Campo rotulo="Cliente" dica="Opcional">
-                <Selecao
-                  value={d.cliente_id ?? ""}
-                  onChange={(e) =>
-                    setD((x) => ({ ...x, cliente_id: e.target.value || null }))
-                  }
-                >
-                  <option value="">Sem cliente</option>
-                  {clientes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome}
-                    </option>
-                  ))}
-                </Selecao>
-              </Campo>
-            )}
-          </div>
-
-          {/* A lista segue o tipo: oferecer "Impostos" numa receita só
-              serviria para errar a classificação. */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Classificação" dica="Opcional">
-              <SelecaoClassificacao
-                valor={classificacaoId}
-                tipo={d.tipo}
-                classificacoes={classificacoes}
-                aoMudar={(id) => marcar(aoEscolherClassificacao(marcacao, id, categorias))}
-                aoPedirCriar={() =>
-                  aoPedirCriar({
-                    alvo: "classificacao",
-                    tipo: d.tipo,
-                    aoCriar: (nova) => marcar({ classificacao_id: nova.id, categoria_id: null }),
-                  })
-                }
-                className="h-10 rounded-md bg-carta px-3 text-sm"
-              />
-            </Campo>
-            <Campo
-              rotulo="Categoria"
-              dica={
-                classificacaoId && !d.categoria_id
-                  ? "Escolha a categoria: sem ela, a classificação não é salva."
-                  : "Opcional"
-              }
-            >
-              <SelecaoCategoria
-                valor={d.categoria_id}
-                tipo={d.tipo}
-                classificacaoId={classificacaoId}
-                categorias={categorias}
-                classificacoes={classificacoes}
-                aoMudar={(id) => marcar(aoEscolherCategoria(marcacao, id, categorias))}
-                aoPedirCriar={() =>
-                  aoPedirCriar({
-                    alvo: "categoria",
-                    tipo: d.tipo,
-                    classificacaoId,
-                    aoCriar: (nova) =>
-                      marcar({ classificacao_id: nova.classificacao_id, categoria_id: nova.id }),
-                  })
-                }
-                className="h-10 rounded-md bg-carta px-3 text-sm"
-              />
-            </Campo>
-          </div>
-
-          <EnvioArquivo
-            valor={anexo}
-            aoMudar={(a) => {
-              setAnexo(a);
-              setD((x) => ({ ...x, comprovante: a?.caminho ?? null }));
-            }}
-            escopo="financeiro"
-            recurso="financeiro"
-            clienteId={d.cliente_id}
-            rotulo="Comprovante de pagamento"
-            dica="PDF ou imagem do comprovante, nota ou recibo — até 25 MB."
-          />
-
-          <Campo rotulo="Observações" dica="Opcional">
-            <AreaTexto
-              value={d.observacoes}
-              onChange={(e) =>
-                setD((x) => ({ ...x, observacoes: e.target.value }))
-              }
-            />
-          </Campo>
-
-          {erro && <p className="text-xs text-perigo">{erro}</p>}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Botao type="button" variante="contorno" onClick={aoFechar}>
-              Cancelar
-            </Botao>
-            <Botao type="submit" disabled={enviando}>
-              {enviando ? "Salvando…" : "Salvar lançamento"}
-            </Botao>
-          </div>
-        </form>
-      </div>
-    </Sobreposicao>
   );
 }
 

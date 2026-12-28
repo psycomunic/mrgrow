@@ -214,15 +214,3 @@ export function prazoValido(meses: unknown) {
   const n = Number(meses);
   return (PRAZOS_CONTRATO as readonly number[]).includes(n) ? n : PRAZO_PADRAO;
 }
-
-/* ── Financeiro: forma de pagamento ──────────────────────────── */
-
-export const FORMAS_PAGAMENTO = ["pix", "boleto", "cartao", "transferencia", "dinheiro"] as const;
-
-export const ROTULO_FORMA: Record<string, string> = {
-  pix: "PIX",
-  boleto: "Boleto",
-  cartao: "Cartão",
-  transferencia: "Transferência",
-  dinheiro: "Dinheiro",
-};

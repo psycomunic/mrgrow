@@ -3,8 +3,10 @@ import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import { obterSessao } from "@/lib/sessao";
 import { DEMO_LANCAMENTOS } from "@/lib/demo";
+import { PAPEIS_COM_AREA_PESSOAL } from "@/lib/papeis";
 import type { Categoria, Classificacao } from "@/lib/plano-contas";
 import type { SaldoConta } from "@/lib/conciliacao";
+import type { FormaPagamento } from "@/lib/formas-pagamento";
 
 export type Lancamento = {
   id: string;
@@ -29,6 +31,8 @@ export type Lancamento = {
   conta_id: string | null;
   /** Quando foi conferido com o banco; nulo = ainda não. */
   conciliado_em: string | null;
+  /** De quem é, quando a agência pagou uma despesa pessoal. */
+  pessoal_de: string | null;
 };
 
 export type Financeiro = { lancamentos: Lancamento[]; demo: boolean };
@@ -55,6 +59,7 @@ function demo(): Financeiro {
       comprovante_nome: null,
       conta_id: null,
       conciliado_em: null,
+      pessoal_de: null,
     })),
     demo: true,
   };
@@ -77,6 +82,7 @@ type Linha = {
   categoria_id: string | null;
   conta_id: string | null;
   conciliado_em: string | null;
+  pessoal_de: string | null;
   clientes: { nome: string } | { nome: string }[] | null;
   categorias_financeiras: { nome: string } | { nome: string }[] | null;
 };
@@ -94,7 +100,7 @@ export async function carregarFinanceiro(): Promise<Financeiro> {
     const { data, error } = await db
       .from("lancamentos")
       .select(
-        "id, descricao, cliente_id, tipo, status, valor, valor_pago, vencimento, competencia, pago_em, forma_pagamento, documento_url, categoria_id, conta_id, conciliado_em, observacoes, clientes(nome), categorias_financeiras(nome)",
+        "id, descricao, cliente_id, tipo, status, valor, valor_pago, vencimento, competencia, pago_em, forma_pagamento, documento_url, categoria_id, conta_id, conciliado_em, pessoal_de, observacoes, clientes(nome), categorias_financeiras(nome)",
       )
       .eq("organizacao_id", sessao.organizacaoId)
       .order("vencimento", { ascending: false })
@@ -130,6 +136,7 @@ export async function carregarFinanceiro(): Promise<Financeiro> {
               : l.categorias_financeiras)?.nome ?? null,
           conta_id: l.conta_id,
           conciliado_em: l.conciliado_em,
+          pessoal_de: l.pessoal_de,
           comprovante: l.documento_url,
           /* O nome original fica na tabela `arquivos`; aqui vem o que o
              caminho guarda, já higienizado. Serve para a tela mostrar algo
@@ -223,6 +230,62 @@ export async function listarClassificacoes(): Promise<Classificacao[]> {
     return (data ?? []) as Classificacao[];
   } catch (e) {
     registrarFalha("listarClassificacoes", e);
+    return [];
+  }
+}
+
+/** Formas de pagamento criadas pela equipe, além das fixas. */
+export async function listarFormas(): Promise<FormaPagamento[]> {
+  if (modoDemonstracao()) return [];
+
+  try {
+    const sessao = await obterSessao();
+    if (!sessao) return [];
+
+    const db = await criarClienteServidor();
+    const { data, error } = await db
+      .from("formas_pagamento")
+      .select("id, nome")
+      .eq("organizacao_id", sessao.organizacaoId)
+      .order("nome");
+
+    if (error) {
+      registrarFalha("listarFormas", error);
+      return [];
+    }
+    return (data ?? []) as FormaPagamento[];
+  } catch (e) {
+    registrarFalha("listarFormas", e);
+    return [];
+  }
+}
+
+/** Quem tem área pessoal: a quem uma despesa pode ser atribuída. */
+export async function listarSocios(): Promise<{ id: string; nome: string }[]> {
+  if (modoDemonstracao()) return [{ id: "demo", nome: "Mateus Rodrigues" }];
+
+  try {
+    const sessao = await obterSessao();
+    if (!sessao) return [];
+
+    const db = await criarClienteServidor();
+    const { data, error } = await db
+      .from("membros_organizacao")
+      .select("usuario_id, perfis(nome_completo, email)")
+      .eq("organizacao_id", sessao.organizacaoId)
+      .eq("ativo", true)
+      .in("papel", PAPEIS_COM_AREA_PESSOAL);
+    if (error) {
+      registrarFalha("listarSocios", error);
+      return [];
+    }
+    type Perfil = { nome_completo: string | null; email: string | null };
+    return ((data ?? []) as unknown as { usuario_id: string; perfis: Perfil | Perfil[] | null }[]).map((m) => {
+      const p = Array.isArray(m.perfis) ? m.perfis[0] : m.perfis;
+      return { id: m.usuario_id, nome: p?.nome_completo ?? p?.email?.split("@")[0] ?? "Sem nome" };
+    });
+  } catch (e) {
+    registrarFalha("listarSocios", e);
     return [];
   }
 }
