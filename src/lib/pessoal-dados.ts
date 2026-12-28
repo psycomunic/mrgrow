@@ -1,5 +1,5 @@
 import "server-only";
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { clientePessoal } from "@/lib/pessoal-trava";
 import { modoDemonstracao, registrarFalha } from "@/lib/dados";
 import type { Sessao } from "@/lib/sessao";
 import { emDias, hoje } from "@/lib/tempo";
@@ -10,8 +10,12 @@ function demo(): Pessoal {
     id, nome, icone: id, limite,
   });
   const gasto = (id: string, descricao: string, valor: number, dias: number, categoria_id: string): Gasto => ({
-    id, descricao, valor, data: emDias(dias), categoria_id, conta_id: null, mes_conta: null, lancamento_id: null,
+    id, descricao, valor, data: emDias(dias), categoria_id, conta_id: null, mes_conta: null, lancamento_id: null, entrada: false,
   });
+  const entrou = (id: string, descricao: string, valor: number, data: string): Gasto => ({
+    ...gasto(id, descricao, valor, 0, ""), categoria_id: null, data, entrada: true,
+  });
+  const passado = `${somarMes(hoje().slice(0, 7), -1)}-10`;
   return {
     para_gastar: 4500,
     categorias: [
@@ -19,8 +23,9 @@ function demo(): Pessoal {
       cat("comida", "Comida fora", 300), cat("saude", "Saúde"), cat("lazer", "Lazer", 250),
     ],
     contas: [
-      { id: "aluguel", descricao: "Aluguel", valor: 1400, categoria_id: "casa", primeiro_vencimento: `${somarMes(hoje().slice(0, 7), -5)}-${emDias(1).slice(8)}`, parcelas: null },
-      { id: "celular", descricao: "Celular novo", valor: 189.9, categoria_id: "lazer", primeiro_vencimento: emDias(3), parcelas: 10 },
+      { id: "aluguel", descricao: "Aluguel", valor: 1400, categoria_id: "casa", primeiro_vencimento: `${somarMes(hoje().slice(0, 7), -5)}-${emDias(1).slice(8)}`, parcelas: null, entrada: false },
+      { id: "celular", descricao: "Celular novo", valor: 189.9, categoria_id: "lazer", primeiro_vencimento: emDias(3), parcelas: 10, entrada: false },
+      { id: "pro-labore", descricao: "Pró-labore", valor: 6000, categoria_id: null, primeiro_vencimento: hoje(), parcelas: null, entrada: true },
     ],
     gastos: [
       gasto("g1", "Mercado do bairro", 312.4, 0, "mercado"),
@@ -28,6 +33,9 @@ function demo(): Pessoal {
       gasto("g3", "Almoço com a família", 268.5, -2, "comida"),
       gasto("g4", "Feira", 96.3, -3, "mercado"),
       gasto("g5", "Farmácia", 74.9, -4, "saude"),
+      entrou("r1", "Venda da bicicleta", 850, hoje()),
+      { ...gasto("g6", "Compras do mês", 2380, 0, "mercado"), data: passado },
+      entrou("r2", "Pró-labore", 6000, passado),
     ],
     da_agencia: [{ id: "a1", descricao: "Pix · Supermercado Central", valor: 187.35, data: emDias(-2) }],
   };
@@ -38,7 +46,7 @@ export async function carregarPessoal(sessao: Sessao): Promise<Pessoal | null> {
   if (modoDemonstracao()) return demo();
 
   try {
-    const db = await criarClienteServidor();
+    const db = await clientePessoal();
     const eu = sessao.usuarioId;
     const lerPerfil = () =>
       db.from("pessoal_perfil").select("para_gastar").eq("usuario_id", eu).maybeSingle();
@@ -55,11 +63,11 @@ export async function carregarPessoal(sessao: Sessao): Promise<Pessoal | null> {
     const [cats, contas, gastos, agencia] = await Promise.all([
       db.from("pessoal_categorias").select("id, nome, icone, limite").eq("usuario_id", eu).order("nome"),
       db.from("pessoal_contas")
-        .select("id, descricao, valor, categoria_id, primeiro_vencimento, parcelas")
+        .select("id, descricao, valor, categoria_id, primeiro_vencimento, parcelas, entrada")
         .eq("usuario_id", eu)
         .order("descricao"),
       db.from("pessoal_gastos")
-        .select("id, descricao, valor, data, categoria_id, conta_id, mes_conta, lancamento_id")
+        .select("id, descricao, valor, data, categoria_id, conta_id, mes_conta, lancamento_id, entrada")
         .eq("usuario_id", eu)
         .gte("data", desde)
         .order("data", { ascending: false })

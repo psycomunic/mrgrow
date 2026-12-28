@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, KeyRound, Lock, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/ui/botao";
 import {
   aPagar,
+  contasDe,
+  mesAMes,
   resumirMes,
   somarMes,
   type CategoriaPessoal,
@@ -18,14 +20,25 @@ import {
 import { comItem } from "@/lib/plano-contas";
 import { brl, cn, dataCurta } from "@/lib/utils";
 import { devolverParaAgencia, excluirGasto, pagarConta, type DadosContaPessoal, type DadosGasto } from "./acoes";
+import { trancar } from "./acoes-senha";
 import { IconeCategoria } from "./icones";
-import { JanelaCategoria, JanelaConta, JanelaGasto, JanelaParaGastar } from "./janelas";
+import {
+  JanelaCategoria,
+  JanelaConta,
+  JanelaGasto,
+  JanelaParaGastar,
+  JanelaRecebimento,
+  JanelaSenha,
+  type DadosRecebimento,
+} from "./janelas";
 
 type Aberta =
   | { janela: "gasto"; dados: DadosGasto }
+  | { janela: "recebimento"; dados: DadosRecebimento }
   | { janela: "conta"; dados: DadosContaPessoal }
   | { janela: "categoria"; dados: Omit<CategoriaPessoal, "id"> & { id: string | null } }
-  | { janela: "para-gastar" };
+  | { janela: "para-gastar" }
+  | { janela: "senha" };
 
 const PRIMEIROS = 8;
 
@@ -41,6 +54,13 @@ function quando(v: Vencimento) {
   if (v.dias === 1) return "Vence amanhã";
   if (v.dias <= 7) return `Vence em ${v.dias} dias`;
   return `Vence em ${dataCurta(v.vencimento)}`;
+}
+
+function quandoCai(v: Vencimento) {
+  if (v.dias < 0) return `Era para ${dataCurta(v.vencimento)}`;
+  if (v.dias === 0) return "Cai hoje";
+  if (v.dias === 1) return "Cai amanhã";
+  return `Cai em ${dataCurta(v.vencimento)}`;
 }
 
 function Secao({
@@ -85,8 +105,13 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
   const atual = hoje.slice(0, 7);
   const corrente = mes === atual;
   const r = resumirMes(p, mes, hoje);
-  const pendentes = aPagar(p.contas, p.gastos, hoje);
-  const total = p.para_gastar ?? 0;
+  const contas = contasDe(p, false);
+  const rendas = contasDe(p, true);
+  const pendentes = aPagar(contas, p.gastos, hoje);
+  const aCair = corrente ? aPagar(rendas, p.gastos, hoje) : [];
+  const historico = mesAMes(p, hoje);
+  const maior = Math.max(1, ...historico.flatMap((m) => [m.recebido, m.gasto]));
+  const total = r.base ?? 0;
   const largura = (v: number) => `${total ? Math.min(100, (v / total) * 100) : 0}%`;
   const categoria = (id: string | null) => p.categorias.find((c) => c.id === id);
 
@@ -105,13 +130,24 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
       janela: "gasto",
       dados: {
         id: null, descricao: "", valor: 0, data: hoje, categoria_id: null,
-        conta_id: null, mes_conta: null, lancamento_id: null, ...x,
+        conta_id: null, mes_conta: null, lancamento_id: null, entrada: false, ...x,
       },
     });
+  const novoRecebimento = () =>
+    setAberta({ janela: "recebimento", dados: { id: null, descricao: "", valor: 0, data: hoje, fixo: false } });
+  const editarRenda = (c: ContaPessoal) =>
+    setAberta({
+      janela: "recebimento",
+      dados: { id: c.id, descricao: c.descricao, valor: c.valor, data: c.primeiro_vencimento, fixo: true },
+    });
+  const comConta = (c: ContaPessoal) =>
+    setP((x) => ({ ...x, contas: [...x.contas.filter((i) => i.id !== c.id), c] }));
+  const semConta = (id: string) =>
+    setP((x) => ({ ...x, contas: x.contas.filter((c) => c.id !== id) }));
   const novaConta = () =>
     setAberta({
       janela: "conta",
-      dados: { id: null, descricao: "", valor: 0, categoria_id: null, primeiro_vencimento: hoje, parcelas: null },
+      dados: { id: null, descricao: "", valor: 0, categoria_id: null, primeiro_vencimento: hoje, parcelas: null, entrada: false },
     });
 
   async function pagar(v: Vencimento) {
@@ -122,7 +158,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
       if (!x.ok || !x.item) return void toast.error(x.erro ?? "Não foi possível salvar.");
       const pago = x.item;
       comGasto(pago);
-      toast.success(`${v.conta.descricao}: pago.`, {
+      toast.success(`${v.conta.descricao}: ${v.conta.entrada ? "recebido" : "pago"}.`, {
         action: {
           label: "Desfazer",
           onClick: async () => {
@@ -153,8 +189,26 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
     }
   }
 
+  async function trancarAgora() {
+    setOcupado("trancar");
+    const x = await trancar().catch(() => null);
+    setOcupado(null);
+    if (!x?.ok) toast.error(x?.erro ?? "Não foi possível trancar.");
+  }
+
   return (
     <>
+      <div className="flex justify-end gap-2">
+        <Botao type="button" tamanho="sm" variante="fantasma" onClick={() => setAberta({ janela: "senha" })}>
+          <KeyRound className="size-4" />
+          Trocar senha
+        </Botao>
+        <Botao type="button" tamanho="sm" variante="contorno" disabled={ocupado === "trancar"} onClick={trancarAgora}>
+          <Lock className="size-4" />
+          Trancar
+        </Botao>
+      </div>
+
       <section aria-label="Resumo do mês" className="cartao rounded-2xl p-5 sm:p-6">
         <div className="flex items-center justify-between">
           <button
@@ -209,13 +263,13 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
           )}
         </div>
 
-        {corrente && p.para_gastar === null && (
+        {corrente && r.base === null && (
           <Botao type="button" largura="cheia" className="mt-4" onClick={() => setAberta({ janela: "para-gastar" })}>
             Dizer quanto tenho por mês
           </Botao>
         )}
 
-        {corrente && p.para_gastar !== null && (
+        {corrente && r.base !== null && (
           <>
             <div aria-hidden className="mt-5 flex h-3 overflow-hidden rounded-full bg-nevoa-2">
               <span className="bg-mrg-500" style={{ width: largura(r.gasto) }} />
@@ -245,13 +299,38 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                     onClick={() => setAberta({ janela: "para-gastar" })}
                     className="foco-anel mt-0.5 inline-flex items-center gap-1 rounded text-sm font-bold text-acento-forte tabular-nums"
                   >
-                    {brl(p.para_gastar)}
+                    {brl(r.base)}
                     <Pencil className="size-3" />
                   </button>
                 </dd>
               </div>
             </dl>
           </>
+        )}
+
+        <dl aria-label="Entrou e saiu" className="mt-5 grid grid-cols-3 gap-2 border-t border-borda pt-4 text-center text-xs text-cinza">
+          <div>
+            <dt>Recebi</dt>
+            <dd data-testid="recebido" className="mt-0.5 text-sm font-bold text-sucesso tabular-nums sm:text-base">
+              {brl(r.recebido)}
+            </dd>
+          </div>
+          <div>
+            <dt>Gastei</dt>
+            <dd className="mt-0.5 text-sm font-bold text-tinta tabular-nums sm:text-base">{brl(r.gasto)}</dd>
+          </div>
+          <div>
+            <dt>{r.saldo >= 0 ? "Saldo do mês" : "Gastei a mais"}</dt>
+            <dd
+              data-testid="saldo"
+              className={cn("mt-0.5 text-sm font-bold tabular-nums sm:text-base", r.saldo >= 0 ? "text-tinta" : "text-perigo")}
+            >
+              {brl(Math.abs(r.saldo))}
+            </dd>
+          </div>
+        </dl>
+        {r.aReceber > 0 && (
+          <p className="mt-2 text-center text-xs text-cinza">Ainda deve cair {brl(r.aReceber)} neste mês</p>
         )}
       </section>
 
@@ -352,18 +431,18 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                 </ul>
               ) : (
                 <p className="text-sm text-cinza">
-                  {p.contas.length
+                  {contas.length
                     ? "Tudo pago por aqui."
                     : "Cadastre aluguel, internet, parcelas… Elas voltam sozinhas todo mês."}
                 </p>
               )}
-              {p.contas.length > 0 && (
+              {contas.length > 0 && (
                 <details className="mt-3 border-t border-borda pt-3">
                   <summary className="foco-anel cursor-pointer rounded text-sm font-semibold text-acento-forte">
-                    Todas as minhas contas ({p.contas.length})
+                    Todas as minhas contas ({contas.length})
                   </summary>
                   <ul className="mt-2 space-y-1">
-                    {p.contas.map((c) => (
+                    {contas.map((c) => (
                       <li key={c.id}>
                         <button
                           type="button"
@@ -457,56 +536,186 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
           </Secao>
         </div>
 
-        <Secao titulo="Gastos do mês" extra={r.gastos.length ? String(r.gastos.length) : undefined}>
-          {r.gastos.length ? (
-            <ul className="divide-y divide-borda">
-              {(todos ? r.gastos : r.gastos.slice(0, PRIMEIROS)).map((g) => {
-                const c = categoria(g.categoria_id);
-                const nome = g.descricao || c?.nome || "Gasto";
-                return (
+        <div className="space-y-5">
+          <Secao titulo="Recebimentos" extra={r.recebimentos.length ? String(r.recebimentos.length) : undefined}>
+            {aCair.length || r.recebimentos.length ? (
+              <ul className="divide-y divide-borda">
+                {aCair.map((v) => (
+                  <li key={`${v.conta.id}:${v.mes}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <button
+                      type="button"
+                      aria-label={`Editar renda ${v.conta.descricao}`}
+                      onClick={() => editarRenda(v.conta)}
+                      className="foco-anel min-w-0 flex-1 rounded-lg text-left"
+                    >
+                      <span className="block truncate text-sm font-semibold text-tinta">{v.conta.descricao}</span>
+                      <span className="block text-xs text-cinza">{quandoCai(v)}</span>
+                      <span className="block text-sm font-bold text-tinta tabular-nums">{brl(v.conta.valor)}</span>
+                    </button>
+                    <Botao
+                      type="button"
+                      tamanho="sm"
+                      aria-label={`Recebi ${v.conta.descricao}`}
+                      disabled={ocupado === `${v.conta.id}:${v.mes}`}
+                      onClick={() => pagar(v)}
+                    >
+                      Recebi
+                    </Botao>
+                  </li>
+                ))}
+                {r.recebimentos.map((g) => (
                   <li key={g.id}>
                     <button
                       type="button"
-                      aria-label={`Editar gasto ${nome}`}
-                      onClick={() => setAberta({ janela: "gasto", dados: g })}
+                      aria-label={`Editar recebimento ${g.descricao || "sem nome"}`}
+                      onClick={() =>
+                        setAberta({
+                          janela: "recebimento",
+                          dados: { id: g.id, descricao: g.descricao, valor: g.valor, data: g.data, fixo: false },
+                        })
+                      }
                       className="foco-anel flex w-full items-center gap-3 rounded-lg py-3 text-left"
                     >
-                      <IconeCategoria nome={c?.icone} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-tinta">{nome}</span>
-                        <span className="block text-xs text-cinza">
-                          {g.data === hoje ? "Hoje" : dataCurta(g.data)}
-                          {g.descricao && c ? ` · ${c.nome}` : ""}
-                        </span>
+                        <span className="block truncate text-sm font-semibold text-tinta">{g.descricao || "Recebimento"}</span>
+                        <span className="block text-xs text-cinza">{g.data === hoje ? "Hoje" : dataCurta(g.data)}</span>
                       </span>
-                      <span className="shrink-0 text-sm font-bold text-tinta tabular-nums">{brl(g.valor)}</span>
+                      <span className="shrink-0 text-sm font-bold text-sucesso tabular-nums">+ {brl(g.valor)}</span>
                     </button>
                   </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-cinza">
-              {corrente ? "Nada por enquanto. Toque em “Gasto” para começar." : "Nenhum gasto anotado neste mês."}
-            </p>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-cinza">
+                {corrente
+                  ? "Toque em “Recebimento” para anotar o que entrou. O que cai todo mês volta sozinho."
+                  : "Nenhum recebimento anotado neste mês."}
+              </p>
+            )}
+            {corrente && rendas.length > 0 && (
+              <details className="mt-3 border-t border-borda pt-3">
+                <summary className="foco-anel cursor-pointer rounded text-sm font-semibold text-acento-forte">
+                  O que recebo todo mês ({rendas.length})
+                </summary>
+                <ul className="mt-2 space-y-1">
+                  {rendas.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => editarRenda(c)}
+                        className="foco-anel flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left text-sm text-tinta hover:bg-nevoa"
+                      >
+                        <span className="min-w-0 truncate">
+                          {c.descricao}
+                          <span className="ml-2 text-xs text-cinza">dia {Number(c.primeiro_vencimento.slice(8))}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums">{brl(c.valor)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Secao>
+
+          <Secao titulo="Gastos do mês" extra={r.gastos.length ? String(r.gastos.length) : undefined}>
+            {r.gastos.length ? (
+              <ul className="divide-y divide-borda">
+                {(todos ? r.gastos : r.gastos.slice(0, PRIMEIROS)).map((g) => {
+                  const c = categoria(g.categoria_id);
+                  const nome = g.descricao || c?.nome || "Gasto";
+                  return (
+                    <li key={g.id}>
+                      <button
+                        type="button"
+                        aria-label={`Editar gasto ${nome}`}
+                        onClick={() => setAberta({ janela: "gasto", dados: g })}
+                        className="foco-anel flex w-full items-center gap-3 rounded-lg py-3 text-left"
+                      >
+                        <IconeCategoria nome={c?.icone} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-tinta">{nome}</span>
+                          <span className="block text-xs text-cinza">
+                            {g.data === hoje ? "Hoje" : dataCurta(g.data)}
+                            {g.descricao && c ? ` · ${c.nome}` : ""}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-bold text-tinta tabular-nums">{brl(g.valor)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-cinza">
+                {corrente ? "Nada por enquanto. Toque em “Gasto” para começar." : "Nenhum gasto anotado neste mês."}
+              </p>
+            )}
+            {r.gastos.length > PRIMEIROS && (
+              <Botao type="button" variante="contorno" tamanho="sm" largura="cheia" className="mt-3" onClick={() => setTodos((v) => !v)}>
+                {todos ? "Mostrar menos" : `Ver todos os ${r.gastos.length}`}
+              </Botao>
+            )}
+          </Secao>
+
+          {historico.length > 1 && (
+            <Secao titulo="Mês a mês">
+              <ul className="space-y-1">
+                {historico.map((m) => (
+                  <li key={m.mes}>
+                    <button
+                      type="button"
+                      aria-current={m.mes === mes || undefined}
+                      onClick={() => {
+                        setMes(m.mes);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className={cn(
+                        "foco-anel -mx-2 block w-[calc(100%+1rem)] rounded-xl px-2 py-2.5 text-left hover:bg-nevoa",
+                        m.mes === mes && "bg-nevoa",
+                      )}
+                    >
+                      <span className="block text-sm font-semibold text-tinta first-letter:uppercase">{nomeDoMes(m.mes)}</span>
+                      {[
+                        { nome: "Recebi", valor: m.recebido, cor: "bg-sucesso" },
+                        { nome: "Gastei", valor: m.gasto, cor: "bg-mrg-500" },
+                      ].map((b) => (
+                        <span key={b.nome} className="mt-1.5 flex items-center gap-2 text-xs text-cinza">
+                          <span className="w-11 shrink-0">{b.nome}</span>
+                          <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-nevoa-2">
+                            <span className={cn("block h-full rounded-full", b.cor)} style={{ width: `${(b.valor / maior) * 100}%` }} />
+                          </span>
+                          <span className="w-24 shrink-0 text-right font-semibold text-tinta tabular-nums">{brl(b.valor)}</span>
+                        </span>
+                      ))}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Secao>
           )}
-          {r.gastos.length > PRIMEIROS && (
-            <Botao type="button" variante="contorno" tamanho="sm" largura="cheia" className="mt-3" onClick={() => setTodos((v) => !v)}>
-              {todos ? "Mostrar menos" : `Ver todos os ${r.gastos.length}`}
-            </Botao>
-          )}
-        </Secao>
+        </div>
       </div>
 
       {/* Sempre ao alcance do polegar: é o que se faz dez vezes por dia. */}
-      <button
-        type="button"
-        onClick={() => novoGasto()}
-        className="foco-anel fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-20 inline-flex h-14 items-center gap-2 rounded-full bg-mrg-500 px-6 text-base font-bold text-white shadow-[0_10px_30px_-8px_rgba(22,104,245,.8)] hover:bg-mrg-600 max-sm:-translate-x-1/2 sm:right-8 sm:bottom-8 sm:left-auto"
-      >
-        <Plus className="size-5" />
-        Gasto
-      </button>
+      <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex gap-2 max-sm:-translate-x-1/2 sm:right-8 sm:bottom-8 sm:left-auto">
+        <button
+          type="button"
+          onClick={novoRecebimento}
+          className="foco-anel inline-flex h-14 items-center gap-2 rounded-full border border-borda-forte bg-carta px-5 text-base font-bold text-tinta shadow-card hover:bg-nevoa"
+        >
+          <Plus className="size-5 text-sucesso" />
+          Recebimento
+        </button>
+        <button
+          type="button"
+          onClick={() => novoGasto()}
+          className="foco-anel inline-flex h-14 items-center gap-2 rounded-full bg-mrg-500 px-6 text-base font-bold text-white shadow-[0_10px_30px_-8px_rgba(22,104,245,.8)] hover:bg-mrg-600"
+        >
+          <Plus className="size-5" />
+          Gasto
+        </button>
+      </div>
 
       {aberta?.janela === "gasto" && (
         <JanelaGasto inicial={aberta.dados} categorias={p.categorias} aoFechar={fechar} aoSalvar={comGasto} aoExcluir={semGasto} />
@@ -516,8 +725,21 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
           inicial={aberta.dados}
           categorias={p.categorias}
           aoFechar={fechar}
-          aoSalvar={(c: ContaPessoal) => setP((x) => ({ ...x, contas: [...x.contas.filter((i) => i.id !== c.id), c] }))}
-          aoExcluir={(id) => setP((x) => ({ ...x, contas: x.contas.filter((c) => c.id !== id) }))}
+          aoSalvar={comConta}
+          aoExcluir={semConta}
+        />
+      )}
+      {aberta?.janela === "recebimento" && (
+        <JanelaRecebimento
+          inicial={aberta.dados}
+          aoFechar={fechar}
+          /* Editar não mexe na origem: ela diz qual mês da renda já caiu. */
+          aoSalvarAvulso={(g) => {
+            const antes = p.gastos.find((x) => x.id === g.id);
+            comGasto(antes ? { ...g, conta_id: antes.conta_id, mes_conta: antes.mes_conta } : g);
+          }}
+          aoSalvarFixo={comConta}
+          aoExcluir={(id, fixo) => (fixo ? semConta(id) : semGasto(id))}
         />
       )}
       {aberta?.janela === "categoria" && (
@@ -528,8 +750,14 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
           aoExcluir={(id) => setP((x) => ({ ...x, categorias: x.categorias.filter((c) => c.id !== id) }))}
         />
       )}
+      {aberta?.janela === "senha" && <JanelaSenha aoFechar={fechar} />}
       {aberta?.janela === "para-gastar" && (
-        <JanelaParaGastar valor={p.para_gastar} aoFechar={fechar} aoSalvar={(v) => setP((x) => ({ ...x, para_gastar: v }))} />
+        <JanelaParaGastar
+          valor={p.para_gastar}
+          recebe={r.recebido + r.aReceber}
+          aoFechar={fechar}
+          aoSalvar={(v) => setP((x) => ({ ...x, para_gastar: v }))}
+        />
       )}
     </>
   );

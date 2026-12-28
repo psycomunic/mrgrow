@@ -20,6 +20,8 @@ export type ContaPessoal = {
   primeiro_vencimento: string;
   /** Nulo = todo mês, sem fim. */
   parcelas: number | null;
+  /** Verdadeiro = dinheiro que entra todo mês, como o pró-labore. */
+  entrada: boolean;
 };
 
 export type Gasto = {
@@ -31,6 +33,8 @@ export type Gasto = {
   conta_id: string | null;
   mes_conta: string | null;
   lancamento_id: string | null;
+  /** Verdadeiro = recebimento. */
+  entrada: boolean;
 };
 
 /** Despesa que o financeiro da agência marcou como pessoal. */
@@ -115,28 +119,47 @@ export function situacaoDoLimite(gasto: number, limite: number | null): Situacao
   return gasto > limite ? "passou" : gasto >= limite * 0.8 ? "perto" : "ok";
 }
 
+const centavos = (v: number) => Math.round(v * 100) / 100;
+
+/** As contas que saem (`false`) ou as rendas fixas que entram (`true`). */
+export const contasDe = (p: Pessoal, entrada: boolean) => p.contas.filter((c) => !!c.entrada === entrada);
+
 const soma = (v: { valor: number }[]) =>
   Math.round(v.reduce((s, x) => s + x.valor, 0) * 100) / 100;
 
 export function resumirMes(p: Pessoal, mes: string, hoje: string) {
-  const gastos = p.gastos
+  const doMes = p.gastos
     .filter((g) => g.data.slice(0, 7) === mes)
     .sort((a, b) => b.data.localeCompare(a.data));
+  const gastos = doMes.filter((g) => !g.entrada);
+  const recebimentos = doMes.filter((g) => g.entrada);
   const gasto = soma(gastos);
+  const recebido = soma(recebimentos);
   const corrente = mes === hoje.slice(0, 7);
 
   /* O que já venceu ou vence neste mês sai do que dá para gastar mesmo
      antes de pago: é dinheiro que já tem dono. */
   const falta = corrente
     ? soma(
-        aPagar(p.contas, p.gastos, hoje)
+        aPagar(contasDe(p, false), p.gastos, hoje)
           .filter((v) => v.mes.slice(0, 7) <= mes)
           .map((v) => v.conta),
       )
     : 0;
 
-  const sobra =
-    p.para_gastar === null ? null : Math.round((p.para_gastar - gasto - falta) * 100) / 100;
+  /* Do que falta cair, só o deste mês: o atrasado do mês anterior aparece
+     na lista, mas não é dinheiro com que se conte. */
+  const aReceber = corrente
+    ? soma(
+        aPagar(contasDe(p, true), p.gastos, hoje)
+          .filter((v) => v.mes.slice(0, 7) === mes)
+          .map((v) => v.conta),
+      )
+    : 0;
+
+  /* Quem não fixou um valor gasta do que recebe. */
+  const base = p.para_gastar ?? (centavos(recebido + aReceber) || null);
+  const sobra = base === null ? null : centavos(base - gasto - falta);
   const [ano, m] = partes(mes);
   const diasRestantes = corrente ? ultimoDia(ano, m) - partes(hoje)[2] + 1 : 0;
 
@@ -151,11 +174,34 @@ export function resumirMes(p: Pessoal, mes: string, hoje: string) {
 
   return {
     gastos,
+    recebimentos,
     gasto,
+    recebido,
+    aReceber,
+    /** O que entrou menos o que saiu, sem contar o que ainda vai cair. */
+    saldo: centavos(recebido - gasto),
     falta,
+    base,
     sobra,
     /** Dividido pelos dias que faltam, contando hoje. */
     porDia: sobra !== null && sobra > 0 && diasRestantes ? sobra / diasRestantes : 0,
     porCategoria,
   };
+}
+
+export type MesResumido = { mes: string; recebido: number; gasto: number };
+
+/** Os últimos meses, do mais novo para o mais antigo, sem os vazios do começo. */
+export function mesAMes(p: Pessoal, hoje: string, quantos = 6): MesResumido[] {
+  const lista = Array.from({ length: quantos }, (_, i) => {
+    const mes = somarMes(hoje.slice(0, 7), -i);
+    const doMes = p.gastos.filter((g) => g.data.slice(0, 7) === mes);
+    return {
+      mes,
+      recebido: soma(doMes.filter((g) => g.entrada)),
+      gasto: soma(doMes.filter((g) => !g.entrada)),
+    };
+  });
+  while (lista.length > 1 && !lista[lista.length - 1].recebido && !lista[lista.length - 1].gasto) lista.pop();
+  return lista;
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { contextoDeAcao } from "@/lib/acoes";
 import { registrarFalha } from "@/lib/dados";
 import { lerComGemini, mimeDoArquivo } from "@/lib/gemini";
+import { contextoPessoal } from "@/lib/pessoal-trava";
 import { hoje } from "@/lib/tempo";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ export type ReciboLido = {
 export async function POST(req: Request) {
   const recusar = (erro: string, status: number) => NextResponse.json({ erro }, { status });
 
-  const ctx = await contextoDeAcao("pessoal", "criar");
+  const ctx = await contextoPessoal("criar");
   if (ctx.estado === "demo") return recusar("A leitura de recibos não funciona na demonstração.", 503);
   if (ctx.estado === "negado") return recusar(ctx.erro, 403);
 

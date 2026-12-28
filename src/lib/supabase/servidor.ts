@@ -4,13 +4,14 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/supabase";
 
 /** Cliente Supabase para Server Components, Server Actions e Route Handlers. */
-export async function criarClienteServidor() {
+export async function criarClienteServidor(cabecalhos?: Record<string, string>) {
   const armazem = await cookies();
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      ...(cabecalhos && { global: { headers: cabecalhos } }),
       cookies: {
         getAll() {
           return armazem.getAll();

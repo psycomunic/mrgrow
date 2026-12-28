@@ -10,7 +10,7 @@ import { CampoReais } from "@/components/ui/campo-reais";
 import { Sobreposicao } from "@/components/ui/sobreposicao";
 import type { Resultado } from "@/lib/acoes";
 import type { CategoriaPessoal, ContaPessoal, Gasto } from "@/lib/pessoal";
-import { cn } from "@/lib/utils";
+import { brl, cn } from "@/lib/utils";
 import {
   excluirCategoriaPessoal,
   excluirContaPessoal,
@@ -22,7 +22,9 @@ import {
   type DadosContaPessoal,
   type DadosGasto,
 } from "./acoes";
+import { trocarSenha } from "./acoes-senha";
 import { ICONES } from "./icones";
+import { CampoSenha } from "./trava";
 
 /**
  * Moldura das janelas: sobe da base no celular, centralizada no computador.
@@ -303,6 +305,112 @@ export function JanelaGasto({
   );
 }
 
+export type DadosRecebimento = {
+  id: string | null;
+  descricao: string;
+  valor: number;
+  data: string;
+  /** Todo mês: guarda a renda, e cada "Recebi" vira um recebimento. */
+  fixo: boolean;
+};
+
+export function JanelaRecebimento({
+  inicial,
+  aoFechar,
+  aoSalvarAvulso,
+  aoSalvarFixo,
+  aoExcluir,
+}: {
+  inicial: DadosRecebimento;
+  aoFechar: () => void;
+  aoSalvarAvulso: (g: Gasto) => void;
+  aoSalvarFixo: (c: ContaPessoal) => void;
+  aoExcluir: (id: string, fixo: boolean) => void;
+}) {
+  const [d, setD] = useState(inicial);
+  const mudar = (x: Partial<DadosRecebimento>) => setD((a) => ({ ...a, ...x }));
+  const { id } = inicial;
+
+  async function salvar() {
+    const comum = { id, descricao: d.descricao, valor: d.valor, categoria_id: null, entrada: true };
+    if (d.fixo) {
+      const r = await salvarContaPessoal({ ...comum, primeiro_vencimento: d.data, parcelas: null });
+      if (r.ok && r.item) aoSalvarFixo(r.item);
+      return r;
+    }
+    const r = await salvarGasto({ ...comum, data: d.data, conta_id: null, mes_conta: null, lancamento_id: null });
+    if (r.ok && r.item) aoSalvarAvulso(r.item);
+    return r;
+  }
+
+  return (
+    <Janela
+      titulo={id ? (d.fixo ? "Editar renda fixa" : "Editar recebimento") : "Novo recebimento"}
+      salvar="Salvar recebimento"
+      aoFechar={aoFechar}
+      aoSalvar={async () => {
+        const r = await salvar();
+        if (r.ok) toast.success("Recebimento salvo.");
+        return erroDe(r);
+      }}
+      excluir={
+        id
+          ? {
+              aviso: d.fixo
+                ? "Ela não aparece mais nos próximos meses. O que você já recebeu continua anotado."
+                : "Este recebimento sai do seu mês.",
+              fazer: async () => {
+                const r = await (d.fixo ? excluirContaPessoal(id) : excluirGasto(id));
+                if (r.ok) aoExcluir(id, d.fixo);
+                return erroDe(r);
+              },
+            }
+          : undefined
+      }
+    >
+      <CampoReais grande autoFocus rotulo="Quanto é?" valor={d.valor} aoMudar={(valor) => mudar({ valor })} />
+      {!id && (
+        <div role="group" aria-label="Repetição" className="grid grid-cols-2 gap-1 rounded-xl border border-borda bg-nevoa p-1">
+          {[
+            { v: false, r: "Uma vez" },
+            { v: true, r: "Todo mês" },
+          ].map((o) => (
+            <button
+              key={o.r}
+              type="button"
+              aria-pressed={d.fixo === o.v}
+              onClick={() => mudar({ fixo: o.v })}
+              className={cn(
+                "foco-anel h-10 rounded-lg text-sm font-semibold",
+                d.fixo === o.v
+                  ? "bg-carta text-acento-forte shadow-card ring-1 ring-borda-forte"
+                  : "text-cinza hover:text-tinta",
+              )}
+            >
+              {o.r}
+            </button>
+          ))}
+        </div>
+      )}
+      <Campo rotulo="De onde vem?">
+        <Entrada
+          aria-label="De onde vem?"
+          maxLength={120}
+          value={d.descricao}
+          onChange={(e) => mudar({ descricao: e.target.value })}
+          placeholder="Ex.: Pró-labore, aluguel, venda"
+        />
+      </Campo>
+      <Campo
+        rotulo={d.fixo ? (id ? "Desde quando" : "Próximo dia que cai") : "Quando caiu"}
+        dica={d.fixo ? "Volta sozinho todo mês nesse dia. Quando o dinheiro cair, toque em “Recebi”." : undefined}
+      >
+        <Entrada type="date" aria-label="Quando" value={d.data} onChange={(e) => mudar({ data: e.target.value })} />
+      </Campo>
+    </Janela>
+  );
+}
+
 export function JanelaConta({
   inicial,
   categorias,
@@ -500,33 +608,76 @@ export function JanelaCategoria({
 
 export function JanelaParaGastar({
   valor,
+  recebe,
   aoFechar,
   aoSalvar,
 }: {
   valor: number | null;
+  /** O que entra neste mês, contando o que ainda vai cair. */
+  recebe: number;
   aoFechar: () => void;
-  aoSalvar: (v: number) => void;
+  aoSalvar: (v: number | null) => void;
 }) {
   const [v, setV] = useState(valor ?? 0);
+  const [automatico, setAutomatico] = useState(valor === null && recebe > 0);
   return (
     <Janela
       titulo="Quanto você tem por mês"
       salvar="Salvar"
       aoFechar={aoFechar}
       aoSalvar={async () => {
-        const r = await salvarParaGastar(v);
-        if (r.ok) aoSalvar(v);
+        const novo = automatico ? null : v;
+        const r = await salvarParaGastar(novo);
+        if (r.ok) aoSalvar(novo);
         return erroDe(r);
       }}
     >
-      <CampoReais
-        grande
-        autoFocus
-        rotulo="Para gastar no mês"
-        dica="O que entra para você, já sem o que quer guardar. Vale para todos os meses e dá para mudar quando quiser."
-        valor={v}
-        aoMudar={setV}
-      />
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-borda bg-nevoa p-3">
+        <input
+          type="checkbox"
+          checked={automatico}
+          onChange={(e) => setAutomatico(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-mrg-500"
+        />
+        <span className="text-sm">
+          <span className="block font-semibold text-tinta">Usar tudo o que eu recebo</span>
+          <span className="block text-cinza">
+            {recebe > 0 ? `Neste mês, ${brl(recebe)}.` : "Anote um recebimento para começar a contar."}
+          </span>
+        </span>
+      </label>
+      {!automatico && (
+        <CampoReais
+          grande
+          rotulo="Para gastar no mês"
+          dica="Se quer guardar uma parte, ponha aqui só o que pode gastar. Vale para todos os meses."
+          valor={v}
+          aoMudar={setV}
+        />
+      )}
+    </Janela>
+  );
+}
+
+export function JanelaSenha({ aoFechar }: { aoFechar: () => void }) {
+  const [atual, setAtual] = useState("");
+  const [nova, setNova] = useState("");
+  const [repetida, setRepetida] = useState("");
+  return (
+    <Janela
+      titulo="Trocar a senha"
+      salvar="Trocar senha"
+      aoFechar={aoFechar}
+      aoSalvar={async () => {
+        if (nova !== repetida) return "As duas senhas novas estão diferentes.";
+        const r = await trocarSenha(atual, nova);
+        if (r.ok) toast.success("Senha trocada.");
+        return erroDe(r);
+      }}
+    >
+      <CampoSenha autoFocus rotulo="Senha atual" valor={atual} aoMudar={setAtual} />
+      <CampoSenha rotulo="Nova senha" valor={nova} aoMudar={setNova} dica="Pelo menos 6 caracteres." />
+      <CampoSenha rotulo="Repita a nova senha" valor={repetida} aoMudar={setRepetida} />
     </Janela>
   );
 }
