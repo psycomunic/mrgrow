@@ -152,7 +152,7 @@ export default async function PaginaMetricas({
 
         <p className="text-[13px] text-cinza">
           {clienteEscolhido ? (
-            <strong className="font-semibold text-tinta">{clienteEscolhido.nome}</strong>
+            <strong className="font-semibold text-tinta" data-dado>{clienteEscolhido.nome}</strong>
           ) : (
             <strong className="font-semibold text-tinta">Todos os clientes</strong>
           )}

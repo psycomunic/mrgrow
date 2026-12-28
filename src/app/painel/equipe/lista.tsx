@@ -334,7 +334,7 @@ function DialogoConvite({ aoFechar }: { aoFechar: () => void }) {
         {link ? (
           <div className="space-y-4 p-6">
             <p className="text-sm text-grafite">
-              Convite de <strong className="text-tinta">{email.trim().toLowerCase()}</strong> criado
+              Convite de <strong className="text-tinta" data-dado>{email.trim().toLowerCase()}</strong> criado
               como {ROTULO_PAPEL[papel]}. Mande este link para a pessoa entrar:
             </p>
             <code className="block overflow-x-auto rounded-md border border-borda bg-nevoa px-3.5 py-2.5 text-xs text-tinta">

@@ -221,7 +221,7 @@ export function FichaConteudo({
               placeholder="Título da peça de conteúdo..."
             />
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-cinza">
-              <span>{d.cliente_nome || "Sem cliente"}</span>
+              <span data-dado>{d.cliente_nome || "Sem cliente"}</span>
               <span>·</span>
               <span>
                 Checklist {feitos}/{d.checklist.length}
@@ -370,7 +370,7 @@ export function FichaConteudo({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-[11px] font-semibold text-cinza">Cliente</label>
-                    <select
+                    <select data-dado
                       value={d.cliente_id ?? ""}
                       onChange={(e) => set("cliente_id", e.target.value || null)}
                       className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"
@@ -473,7 +473,7 @@ export function FichaConteudo({
                             rel="noreferrer"
                             className="flex items-center justify-between gap-2 rounded-lg border border-borda/70 bg-superficie/70 px-2.5 py-1.5 text-[11px] text-grafite transition-colors hover:border-mrg-400/45 hover:text-acento-forte"
                           >
-                            <span className="truncate">{ref.titulo || ref.url}</span>
+                            <span className="truncate" data-dado>{ref.titulo || ref.url}</span>
                             <ExternalLink className="size-3 shrink-0" />
                           </a>
                         </li>
@@ -686,7 +686,7 @@ export function FichaConteudo({
                             )
                           }
                         />
-                        <span className={item.feito ? "line-through text-cinza" : "text-tinta"}>
+                        <span className={item.feito ? "line-through text-cinza" : "text-tinta"} data-dado>
                           {item.texto}
                         </span>
                       </label>

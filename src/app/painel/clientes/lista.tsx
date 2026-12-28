@@ -176,12 +176,12 @@ export function ListaClientes({
                       className="size-10 shrink-0 rounded-md object-contain ring-1 ring-borda"
                     />
                   ) : (
-                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-mrg-500/30 to-mrg-800/30 font-display text-sm font-bold text-acento-forte ring-1 ring-borda">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-mrg-500/30 to-mrg-800/30 font-display text-sm font-bold text-acento-forte ring-1 ring-borda" data-dado>
                       {iniciais(c.nome)}
                     </span>
                   )}
                   <div className="min-w-0">
-                    <h3 className="truncate font-semibold text-tinta group-hover:text-acento-forte">
+                    <h3 className="truncate font-semibold text-tinta group-hover:text-acento-forte" data-dado>
                       {c.nome}
                     </h3>
                     <p className="truncate text-xs text-cinza">{c.segmento ?? "Sem segmento"}</p>

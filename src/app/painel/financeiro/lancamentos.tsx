@@ -1859,14 +1859,14 @@ function ConfirmarBaixa({
         <dl className="space-y-3 px-6 py-5 text-sm">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-cinza">Descrição</dt>
-            <dd className="text-right font-medium text-tinta">
+            <dd className="text-right font-medium text-tinta" data-dado>
               {lancamento.descricao}
             </dd>
           </div>
           {lancamento.cliente && (
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-cinza">Cliente</dt>
-              <dd className="text-right font-medium text-tinta">
+              <dd className="text-right font-medium text-tinta" data-dado>
                 {lancamento.cliente}
               </dd>
             </div>

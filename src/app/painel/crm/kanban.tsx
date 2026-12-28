@@ -310,10 +310,10 @@ function Cartao({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h4 className="text-sm font-semibold text-tinta">{n.titulo}</h4>
+        <h4 className="text-sm font-semibold text-tinta" data-dado>{n.titulo}</h4>
         <temp.Icone className="size-3.5 shrink-0 text-cinza" />
       </div>
-      {n.contato && <p className="mt-1 truncate text-xs text-cinza">{n.contato}</p>}
+      {n.contato && <p className="mt-1 truncate text-xs text-cinza" data-dado>{n.contato}</p>}
 
       <p className="font-display mt-3 text-base font-bold tabular-nums text-tinta">
         {brl(n.valor_mensal)}
@@ -344,7 +344,7 @@ function Cartao({
             )}
           >
             <AlarmClock className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1 truncate" data-dado>
               {n.proxima.titulo ?? "Próximo passo"}
             </span>
             <span className="shrink-0 tabular-nums">

@@ -176,15 +176,15 @@ export function DetalheNegocio({
                   <span className="text-cinza-claro">·</span>
                   {etapa?.probabilidade ?? 0}% de chance
                 </span>
-                <h2 className="font-display mt-2 truncate text-2xl font-extrabold text-tinta">
+                <h2 className="font-display mt-2 truncate text-2xl font-extrabold text-tinta" data-dado>
                   {negocio.titulo}
                 </h2>
                 {c && (
-                  <p className="mt-1 text-sm text-grafite">
+                  <p className="mt-1 text-sm text-grafite" data-dado>
                     {c.nome}
                     {c.cargo && <span className="text-cinza"> · {c.cargo}</span>}
                     {c.empresa && c.empresa !== negocio.titulo && (
-                      <span className="text-cinza"> · {c.empresa}</span>
+                      <span className="text-cinza" data-dado> · {c.empresa}</span>
                     )}
                   </p>
                 )}
@@ -339,7 +339,7 @@ export function DetalheNegocio({
                       })()}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-tinta">
+                      <p className="text-sm font-semibold text-tinta" data-dado>
                         {negocio.proxima.titulo ?? tipoDe(negocio.proxima.tipo).r}
                       </p>
                       <p
@@ -500,10 +500,10 @@ export function DetalheNegocio({
                             )}
                           </p>
                           {a.titulo && (
-                            <p className="mt-1 text-sm font-medium text-tinta">{a.titulo}</p>
+                            <p className="mt-1 text-sm font-medium text-tinta" data-dado>{a.titulo}</p>
                           )}
                           {a.conteudo && (
-                            <p className="mt-1 text-sm leading-relaxed text-grafite">{a.conteudo}</p>
+                            <p data-dado className="mt-1 text-sm leading-relaxed text-grafite">{a.conteudo}</p>
                           )}
                         </div>
                       </li>
@@ -590,7 +590,7 @@ function Linha({
   const miolo = (
     <>
       <Icone className="size-3.5 shrink-0 text-cinza-claro" />
-      <span className="min-w-0 truncate">{rotulo}</span>
+      <span data-dado className="min-w-0 truncate">{rotulo}</span>
     </>
   );
 

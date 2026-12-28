@@ -69,7 +69,7 @@ export function DialogoPerda({
             <h2 id={`${idBase}-titulo`} className="font-display text-lg font-bold text-tinta">
               Por que este negócio foi perdido?
             </h2>
-            <p className="mt-0.5 truncate text-xs text-cinza">{negocio.titulo}</p>
+            <p className="mt-0.5 truncate text-xs text-cinza" data-dado>{negocio.titulo}</p>
           </div>
           <button
             onClick={aoFechar}

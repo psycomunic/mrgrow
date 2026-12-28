@@ -205,7 +205,7 @@ export function DialogoTarefa({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo rotulo="Cliente">
-                <Selecao
+                <Selecao data-dado
                   value={dados.cliente_id ?? ""}
                   onChange={(e) => setDados((d) => ({ ...d, cliente_id: e.target.value || null }))}
                 >

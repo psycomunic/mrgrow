@@ -460,3 +460,45 @@ body {
 [data-tema="claro"] .tema-painel .scroll-azul::-webkit-scrollbar-track {
   background: rgb(15 23 42 / 0.08);
 }
+
+/* ── Olhinho: dados cobertos (src/components/painel/sigilo.tsx) ── */
+
+/* Até a varredura marcar o que é dado, a página inteira fica ilegível. */
+[data-sigilo]:not([data-sigilo-pronto]) :is(main, [data-janela]) {
+  filter: blur(16px);
+}
+[data-sigilo] :is([data-dado], [data-oculto]):not(select) {
+  filter: blur(0.45em);
+  user-select: none;
+}
+/* Bloco com títulos grandes: o borrão medido pela letra comum não basta. */
+[data-sigilo] main [data-dado="bloco"] {
+  filter: blur(16px);
+}
+/* Um borrão dentro do outro só gastaria processamento. */
+[data-sigilo] [data-dado] :is([data-dado], [data-oculto]) {
+  filter: none;
+}
+[data-sigilo] :is(main, [data-janela]) :is(img, video, iframe):not([data-publico], [data-publico] *) {
+  filter: blur(14px);
+}
+/* `filter` em texto de SVG não é confiável em todo navegador. */
+[data-sigilo] :is(svg text[data-oculto], svg [data-oculto], .recharts-yAxis text) {
+  filter: none;
+  opacity: 0;
+}
+/* Nos campos some só o texto: borrar o campo todo apagaria a moldura. */
+[data-sigilo] :is(main, [data-janela])
+  :is(textarea, input:not([type="checkbox"], [type="radio"], [type="date"], [type="month"], [type="file"], [type="range"], [type="color"], [type="search"], [role="combobox"])):not([data-publico], [data-publico] *, :placeholder-shown),
+[data-sigilo] select[data-dado]:not(:has(> option[value=""]:checked, > option[value="todos"]:checked)) {
+  color: transparent !important;
+  text-shadow: 0 0 1.1em rgb(128 145 175), 0 0 1.1em rgb(128 145 175);
+  caret-color: var(--color-acento);
+}
+[data-sigilo] select[data-dado] {
+  pointer-events: none;
+}
+/* O aviso de sucesso costuma citar o cliente; erro precisa ser lido. */
+[data-sigilo] [data-sonner-toast][data-type="success"] [data-title] {
+  filter: blur(0.45em);
+}

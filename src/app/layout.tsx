@@ -14,6 +14,7 @@ import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import { MARCA } from "@/lib/marca";
 import "./globals.css";
+import { SCRIPT_SIGILO } from "@/lib/sigilo";
 import { SCRIPT_TEMA } from "@/components/painel/tema";
 
 // Fontes auto-hospedadas: sem requisição bloqueante ao Google e sem salto de layout.
@@ -105,6 +106,7 @@ export default function LayoutRaiz({ children }: { children: React.ReactNode }) 
         {/* Antes de qualquer pintura: sem isto o painel piscaria escuro
             a cada carregamento de quem escolheu o tema claro. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_SIGILO }} />
       </head>
       <body className="antialiased">
         {children}

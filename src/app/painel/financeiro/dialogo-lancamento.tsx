@@ -472,6 +472,7 @@ export function DialogoLancamento({
                     />
                   </Campo>
                   <Campo rotulo="Cliente">
+                    <div data-dado>
                     <ListaEscolha
                       rotulo="Cliente"
                       vazio="Sem cliente"
@@ -490,6 +491,7 @@ export function DialogoLancamento({
                         return null;
                       }}
                     />
+                    </div>
                   </Campo>
                   <Campo rotulo="Conta">
                     <ListaEscolha

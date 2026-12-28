@@ -21,6 +21,7 @@ export default async function PaginaEditarBio({ params }: Props) {
     <>
       <Topo
         titulo={`Bio · ${pagina.titulo}`}
+        particular
         descricao={`bio.mrgrowagencia.com.br/${pagina.slug}`}
       />
       <div className="space-y-6 p-5 sm:p-8">

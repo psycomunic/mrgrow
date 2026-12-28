@@ -57,13 +57,13 @@ export function Lista() {
           return (
             <article key={p.id} className="cartao group flex flex-col rounded-lg p-5">
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-sm leading-snug font-semibold text-tinta">{p.nome}</h3>
+                <h3 className="text-sm leading-snug font-semibold text-tinta" data-dado>{p.nome}</h3>
                 <Etiqueta tom={STATUS_PROJETO.tom(p.status)}>
                   {STATUS_PROJETO.rotulo(p.status)}
                 </Etiqueta>
               </div>
 
-              <p className="mt-1.5 text-xs text-cinza">
+              <p className="mt-1.5 text-xs text-cinza" data-dado>
                 {p.cliente ?? "Interno da agência"}
                 {p.responsavel ? ` · ${p.responsavel}` : ""}
               </p>

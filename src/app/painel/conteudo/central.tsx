@@ -110,6 +110,7 @@ function AvatarCliente({
   return (
     <span
       className={`grid shrink-0 place-items-center border bg-gradient-to-br font-display font-bold ${corDoNome(nome)} ${dim}`}
+      data-dado
     >
       {iniciaisNome(nome)}
     </span>
@@ -706,7 +707,7 @@ export function CentralConteudo({
                     agencia={cli.agencia}
                     tamanho="sm"
                   />
-                  <span className="max-w-36 truncate">{cli.nome}</span>
+                  <span className="max-w-36 truncate" data-dado>{cli.nome}</span>
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                       ativo ? "bg-mrg-500/30 text-white" : "bg-nevoa text-cinza"
@@ -833,7 +834,7 @@ export function CentralConteudo({
                       />
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-display text-base font-extrabold text-tinta">
+                          <h2 className="font-display text-base font-extrabold text-tinta" data-dado>
                             {grupo.nome}
                           </h2>
                           <span className="rounded-full border border-mrg-400/30 bg-mrg-500/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-acento-forte">
@@ -918,7 +919,7 @@ export function CentralConteudo({
                               </span>
                             </div>
 
-                            <p className="mt-2.5 line-clamp-2 text-xs font-bold leading-snug text-tinta group-hover:text-acento-forte">
+                            <p className="mt-2.5 line-clamp-2 text-xs font-bold leading-snug text-tinta group-hover:text-acento-forte" data-dado>
                               {card.titulo}
                             </p>
                           </div>
@@ -1087,7 +1088,7 @@ export function CentralConteudo({
                               agencia={!card.cliente_id}
                               tamanho="xs"
                             />
-                            <span className="truncate text-[11px] font-semibold text-grafite">
+                            <span className="truncate text-[11px] font-semibold text-grafite" data-dado>
                               {cliInfo?.nome ?? card.cliente_nome ?? "MR Grow"}
                             </span>
                           </div>
@@ -1099,7 +1100,7 @@ export function CentralConteudo({
                           </span>
                         </div>
 
-                        <p className="mt-2 text-xs font-bold leading-snug text-tinta">
+                        <p className="mt-2 text-xs font-bold leading-snug text-tinta" data-dado>
                           {card.titulo}
                         </p>
 
@@ -1331,11 +1332,11 @@ export function CentralConteudo({
                                 </span>
                               )}
                               {item.cliente_nome ? (
-                                <span className="font-semibold text-acento-forte">
+                                <span className="font-semibold text-acento-forte" data-dado>
                                   {item.cliente_nome.split(" ")[0]} ·{" "}
                                 </span>
                               ) : null}
-                              {item.titulo}
+                              <span data-dado>{item.titulo}</span>
                             </span>
                           </button>
                         );
@@ -1398,7 +1399,7 @@ export function CentralConteudo({
                       <span className="text-[9px] font-bold uppercase text-cinza">
                         {item.formato}
                       </span>
-                      <span className="line-clamp-3 text-[10px] font-semibold leading-tight text-tinta">
+                      <span className="line-clamp-3 text-[10px] font-semibold leading-tight text-tinta" data-dado>
                         {item.titulo}
                       </span>
                     </div>
@@ -1445,10 +1446,10 @@ export function CentralConteudo({
                             className="size-9 shrink-0 rounded-lg border border-borda object-cover"
                           />
                         )}
-                        <span className="truncate">{item.titulo}</span>
+                        <span className="truncate" data-dado>{item.titulo}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-cinza">{item.cliente_nome ?? "—"}</td>
+                    <td className="px-4 py-3 text-cinza" data-dado>{item.cliente_nome ?? "—"}</td>
                     <td className="px-4 py-3 uppercase text-cinza">{item.formato}</td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${et?.badge ?? ""}`}>
@@ -1520,7 +1521,7 @@ export function CentralConteudo({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-cinza">Cliente</label>
-                  <select
+                  <select data-dado
                     value={novoClienteId}
                     onChange={(e) => setNovoClienteId(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-borda bg-superficie px-2.5 py-2 text-xs text-tinta"

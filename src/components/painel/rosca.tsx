@@ -90,7 +90,7 @@ export function Rosca({
         {/* Centralizado por sobreposição, e não por `text` dentro do SVG:
             assim o número herda a fonte e o `tabular-nums` do painel. */}
         <div className="absolute inset-0 grid place-content-center text-center">
-          <p className="font-display text-[1.45rem] leading-none font-extrabold tracking-[-0.02em] tabular-nums text-tinta">
+          <p data-dado className="font-display text-[1.45rem] leading-none font-extrabold tracking-[-0.02em] tabular-nums text-tinta">
             {centro}
           </p>
           <p className="mt-1.5 text-[11px] leading-tight font-medium text-cinza">{rotuloCentro}</p>

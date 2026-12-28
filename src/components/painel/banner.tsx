@@ -33,6 +33,7 @@ export function Banner() {
   return (
     <div className="relative h-14 w-full overflow-hidden rounded-md sm:aspect-1447/193 sm:h-20 sm:w-auto sm:self-start lg:h-auto lg:max-w-5xl lg:flex-1 lg:self-center">
       <Image
+        data-publico
         src={IMAGEM}
         alt={ALTERNATIVO}
         fill

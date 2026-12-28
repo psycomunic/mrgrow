@@ -147,6 +147,7 @@ export function FiltroPeriodo({
 
       <div className="flex flex-wrap items-center gap-2">
         <Menu
+          particular
           rotulo="Filtrar por cliente"
           valor={clienteId ?? ""}
           aoMudar={(v) => navegar({ cliente: v || null })}
@@ -198,14 +199,18 @@ function Menu({
   aoMudar,
   children,
   rotulo,
+  particular,
 }: {
   valor: string;
   aoMudar: (v: string) => void;
   children: React.ReactNode;
   rotulo: string;
+  /** Lista nomes de clientes: some com os dados. */
+  particular?: boolean;
 }) {
   return (
     <select
+      data-dado={particular ? "" : undefined}
       aria-label={rotulo}
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}

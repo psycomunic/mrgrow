@@ -268,7 +268,7 @@ export function DialogoConciliar({
 
   return (
     <Janela titulo="Conciliar / revisar" aoFechar={aoFechar}>
-      <p className="mt-3 text-sm text-grafite">{l.descricao}</p>
+      <p className="mt-3 text-sm text-grafite" data-dado>{l.descricao}</p>
       <p className={cn("mt-1 font-display text-lg font-bold", l.tipo === "receita" ? "text-sucesso" : "text-perigo")}>
         {l.tipo === "receita" ? "+" : "−"} {brl(l.valor_pago || l.valor)}
       </p>

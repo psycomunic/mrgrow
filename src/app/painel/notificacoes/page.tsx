@@ -23,7 +23,7 @@ export default function PaginaNotificacoes() {
                 <h2 className="font-semibold text-tinta">{n.titulo}</h2>
                 <Etiqueta tom={n.tom}>novo</Etiqueta>
               </div>
-              <p className="mt-1 text-sm text-grafite">{n.texto}</p>
+              <p className="mt-1 text-sm text-grafite" data-dado>{n.texto}</p>
             </div>
             <span className="shrink-0 text-xs text-cinza-claro">{n.tempo}</span>
           </article>

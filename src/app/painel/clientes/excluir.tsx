@@ -178,7 +178,7 @@ export function DialogoExcluirCliente({
               htmlFor={`${idBase}-nome`}
               className="mb-1.5 block text-xs font-medium text-grafite"
             >
-              Para confirmar, digite <strong className="text-tinta">{cliente.nome}</strong>
+              Para confirmar, digite <strong className="text-tinta" data-dado>{cliente.nome}</strong>
             </label>
             <Entrada
               id={`${idBase}-nome`}

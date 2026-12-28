@@ -216,7 +216,7 @@ export function Construtor({
                       : "Nenhum cliente na carteira ainda — o relatório sai com a soma da operação."
                   }
                 >
-                  <Selecao
+                  <Selecao data-dado
                     value={d.cliente_id ?? ""}
                     onChange={(e) => setD((x) => ({ ...x, cliente_id: e.target.value || null }))}
                   >
@@ -285,6 +285,7 @@ export function Construtor({
                     <li
                       key={email}
                       className="inline-flex items-center gap-1.5 rounded-full border border-borda bg-nevoa py-1 pr-1.5 pl-3 text-xs text-grafite"
+                      data-dado
                     >
                       {email}
                       <button

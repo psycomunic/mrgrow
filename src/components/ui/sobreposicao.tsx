@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { MostrarNaJanela } from "@/components/painel/sigilo";
 import { cn } from "@/lib/utils";
 
 /* Nada muda depois de montar, então a inscrição é vazia: só queremos o
@@ -27,12 +28,16 @@ const noServidor = () => false;
  */
 export function Sobreposicao({
   className,
+  children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   const montado = useSyncExternalStore(inscrever, noCliente, noServidor);
   if (!montado) return null;
   return createPortal(
-    <div className={cn("tema-painel text-tinta", className)} {...props} />,
+    <div data-janela className={cn("tema-painel text-tinta", className)} {...props}>
+      {children}
+      <MostrarNaJanela />
+    </div>,
     document.body,
   );
 }

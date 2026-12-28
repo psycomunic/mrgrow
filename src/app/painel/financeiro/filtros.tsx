@@ -300,7 +300,7 @@ export function BarraFiltros({
           ))}
         </Selecao>
 
-        <Selecao
+        <Selecao data-dado
           value={recorte.clienteId}
           onChange={(e) => mudar("clienteId", e.target.value)}
           aria-label="Cliente"

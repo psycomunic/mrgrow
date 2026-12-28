@@ -178,12 +178,12 @@ export function FichaCliente({
                   className="size-12 shrink-0 rounded-md object-contain ring-1 ring-borda"
                 />
               ) : (
-                <span className="font-display grid size-12 shrink-0 place-items-center rounded-md bg-gradient-to-br from-mrg-500/30 to-mrg-800/30 text-base font-bold text-acento-forte ring-1 ring-borda">
+                <span className="font-display grid size-12 shrink-0 place-items-center rounded-md bg-gradient-to-br from-mrg-500/30 to-mrg-800/30 text-base font-bold text-acento-forte ring-1 ring-borda" data-dado>
                   {iniciais(cliente.nome)}
                 </span>
               )}
               <div className="min-w-0">
-                <h2 className="font-display truncate text-2xl font-extrabold text-tinta">
+                <h2 className="font-display truncate text-2xl font-extrabold text-tinta" data-dado>
                   {cliente.nome}
                 </h2>
                 <p className="mt-0.5 text-sm text-cinza">{cliente.segmento ?? "Sem segmento"}</p>
@@ -212,7 +212,7 @@ export function FichaCliente({
               {ROTULO_STATUS[cliente.status] ?? cliente.status}
             </Etiqueta>
             {cliente.responsavel && (
-              <Etiqueta>
+              <Etiqueta data-dado>
                 <User className="mr-1 inline size-3" />
                 {cliente.responsavel}
               </Etiqueta>
@@ -221,14 +221,14 @@ export function FichaCliente({
                 pelo cliente também toca a mídia, e repetir o mesmo nome em
                 duas pílulas seguidas não informa nada. */}
             {cliente.gestor_trafego && cliente.gestor_trafego !== cliente.responsavel && (
-              <Etiqueta>
+              <Etiqueta data-dado>
                 <Users className="mr-1 inline size-3" />
                 Tráfego: {cliente.gestor_trafego}
               </Etiqueta>
             )}
             <Etiqueta>Vence dia {cliente.dia_vencimento}</Etiqueta>
             {cliente.documento && (
-              <Etiqueta>
+              <Etiqueta data-dado>
                 <Building2 className="mr-1 inline size-3" />
                 {cliente.documento}
               </Etiqueta>
@@ -254,7 +254,7 @@ export function FichaCliente({
                   <div className="mb-2 flex items-baseline justify-between">
                     <Titulo>Saúde da conta</Titulo>
                     <span className="text-sm text-grafite">
-                      <strong className="font-display text-lg font-extrabold text-tinta">
+                      <strong className="font-display text-lg font-extrabold text-tinta" data-dado>
                         {cliente.saude}
                       </strong>
                       <span className="text-cinza-claro">/100</span>
@@ -344,7 +344,7 @@ export function FichaCliente({
                 <section>
                   <Titulo>Observações</Titulo>
                   {cliente.observacoes ? (
-                    <p className="mt-3 rounded-md border border-borda bg-nevoa p-3.5 text-sm leading-relaxed text-grafite">
+                    <p className="mt-3 rounded-md border border-borda bg-nevoa p-3.5 text-sm leading-relaxed text-grafite" data-dado>
                       {cliente.observacoes}
                     </p>
                   ) : (
@@ -859,11 +859,11 @@ function Contato({ cliente }: { cliente: ClienteCarteira }) {
 
       {cliente.contato && (
         <div className="mt-3 flex items-center gap-3 rounded-md border border-borda bg-nevoa px-4 py-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-acento/12 text-sm font-semibold text-acento">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-acento/12 text-sm font-semibold text-acento" data-dado>
             {iniciais(cliente.contato.nome)}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-tinta">{cliente.contato.nome}</p>
+            <p className="truncate text-sm font-semibold text-tinta" data-dado>{cliente.contato.nome}</p>
             <p className="truncate text-xs text-cinza">
               {cliente.contato.cargo ?? "Contato principal"}
             </p>
@@ -883,11 +883,12 @@ function Contato({ cliente }: { cliente: ClienteCarteira }) {
                     href={i.href}
                     {...(i.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     className="foco-anel block truncate text-sm font-medium text-tinta hover:text-acento hover:underline"
+                    data-dado
                   >
                     {i.texto}
                   </a>
                 ) : (
-                  <p className="truncate text-sm font-medium text-tinta">{i.texto}</p>
+                  <p className="truncate text-sm font-medium text-tinta" data-dado>{i.texto}</p>
                 )}
               </div>
               <BotaoCopiar texto={i.texto} rotulo={i.rotulo} />

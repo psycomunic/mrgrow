@@ -252,6 +252,7 @@ export function EquipeEPassos({
                       "truncate text-sm",
                       p.concluida ? "text-cinza line-through" : "text-tinta",
                     )}
+                    data-dado
                   >
                     {p.titulo}
                   </p>

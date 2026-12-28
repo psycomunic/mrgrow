@@ -732,6 +732,7 @@ export function ModalImportarExtrato({
                                   ),
                                 )
                               }
+                              data-dado
                               className={cn(
                                 "foco-anel mt-1 h-7 w-full rounded-lg border bg-carta px-2 text-[11px] font-semibold",
                                 it.vinculo === DECIDIR

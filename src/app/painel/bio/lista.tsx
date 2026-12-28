@@ -241,10 +241,10 @@ export function ListaBios({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="truncate font-display text-base font-bold text-tinta">
+                        <h3 className="truncate font-display text-base font-bold text-tinta" data-dado>
                           {p.titulo}
                         </h3>
-                        <p className="truncate text-xs text-cinza">
+                        <p className="truncate text-xs text-cinza" data-dado>
                           {p.cliente_nome || p.subtitulo || presetInfo.nome}
                         </p>
                       </div>
@@ -344,7 +344,7 @@ export function ListaBios({
                   <label className="block text-xs font-semibold text-cinza">
                     Vincular a um cliente (opcional)
                   </label>
-                  <select
+                  <select data-dado
                     value={clienteId}
                     onChange={(e) => aoSelecionarCliente(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 text-sm text-tinta"
@@ -386,7 +386,7 @@ export function ListaBios({
                     className="mt-1 w-full rounded-lg border border-borda bg-superficie px-3 py-2 font-mono text-sm text-tinta"
                   />
                   <p className="mt-1 text-[11px] text-cinza">
-                    bio.mrgrowagencia.com.br/<strong>{slug || "cliente"}</strong>
+                    bio.mrgrowagencia.com.br/<strong data-dado>{slug || "cliente"}</strong>
                   </p>
                 </div>
               </div>

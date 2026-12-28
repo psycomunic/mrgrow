@@ -332,7 +332,7 @@ export default async function PaginaVisao({
         />
 
         <p className="text-[13px] text-cinza">
-          <strong className="font-semibold text-tinta">
+          <strong className="font-semibold text-tinta" data-dado={clienteEscolhido ? "" : undefined}>
             {clienteEscolhido ? clienteEscolhido.nome : "Todos os clientes"}
           </strong>{" "}
           · {numero(dias)} {dias === 1 ? "dia" : "dias"}, comparado com os {numero(dias)}{" "}
@@ -670,7 +670,7 @@ export default async function PaginaVisao({
                       href={`/painel/clientes/${c.slug}`}
                       className="foco-anel group -mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-nevoa"
                     >
-                      <span className="min-w-0 truncate text-[13px] text-grafite group-hover:text-tinta">
+                      <span data-dado className="min-w-0 truncate text-[13px] text-grafite group-hover:text-tinta">
                         {c.nome}
                       </span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-cinza">
@@ -728,6 +728,7 @@ export default async function PaginaVisao({
 
                   <div className="min-w-0 flex-1">
                     <Link
+                      data-dado
                       href={`/painel/clientes/${cl.slug}`}
                       className="foco-anel block truncate text-[13px] font-semibold text-tinta hover:text-acento"
                     >
@@ -817,8 +818,8 @@ export default async function PaginaVisao({
                       aria-hidden
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-tinta">{t.titulo}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-cinza">
+                      <p className="truncate text-[13px] font-medium text-tinta" data-dado>{t.titulo}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-cinza" data-dado>
                         {t.cliente ?? "Interno"}
                         {t.responsavel ? ` · ${t.responsavel}` : ""}
                       </p>

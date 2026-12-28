@@ -346,7 +346,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                   <li key={a.id} className="rounded-xl border border-borda p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold break-words text-tinta">{a.descricao}</p>
+                        <p className="text-sm font-semibold break-words text-tinta" data-dado>{a.descricao}</p>
                         <p className="text-xs text-cinza">{dataCurta(a.data)}</p>
                       </div>
                       <p className="shrink-0 text-sm font-bold text-tinta tabular-nums">{brl(a.valor)}</p>
@@ -394,7 +394,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                       >
                         <IconeCategoria nome={categoria(v.conta.categoria_id)?.icone} />
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-tinta">
+                          <span className="block truncate text-sm font-semibold text-tinta" data-dado>
                             {v.conta.descricao}
                             {v.conta.parcelas && (
                               <span className="ml-1.5 text-xs font-medium text-cinza">
@@ -449,7 +449,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                           onClick={() => setAberta({ janela: "conta", dados: c })}
                           className="foco-anel flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left text-sm text-tinta hover:bg-nevoa"
                         >
-                          <span className="min-w-0 truncate">
+                          <span className="min-w-0 truncate" data-dado>
                             {c.descricao}
                             <span className="ml-2 text-xs text-cinza">
                               {c.parcelas ? `${c.parcelas} parcelas` : "todo mês"} · dia {Number(c.primeiro_vencimento.slice(8))}
@@ -548,7 +548,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                       onClick={() => editarRenda(v.conta)}
                       className="foco-anel min-w-0 flex-1 rounded-lg text-left"
                     >
-                      <span className="block truncate text-sm font-semibold text-tinta">{v.conta.descricao}</span>
+                      <span className="block truncate text-sm font-semibold text-tinta" data-dado>{v.conta.descricao}</span>
                       <span className="block text-xs text-cinza">{quandoCai(v)}</span>
                       <span className="block text-sm font-bold text-tinta tabular-nums">{brl(v.conta.valor)}</span>
                     </button>
@@ -577,7 +577,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                       className="foco-anel flex w-full items-center gap-3 rounded-lg py-3 text-left"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-tinta">{g.descricao || "Recebimento"}</span>
+                        <span className="block truncate text-sm font-semibold text-tinta" data-dado>{g.descricao || "Recebimento"}</span>
                         <span className="block text-xs text-cinza">{g.data === hoje ? "Hoje" : dataCurta(g.data)}</span>
                       </span>
                       <span className="shrink-0 text-sm font-bold text-sucesso tabular-nums">+ {brl(g.valor)}</span>
@@ -605,7 +605,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                         onClick={() => editarRenda(c)}
                         className="foco-anel flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left text-sm text-tinta hover:bg-nevoa"
                       >
-                        <span className="min-w-0 truncate">
+                        <span className="min-w-0 truncate" data-dado>
                           {c.descricao}
                           <span className="ml-2 text-xs text-cinza">dia {Number(c.primeiro_vencimento.slice(8))}</span>
                         </span>
@@ -634,7 +634,7 @@ export function MinhasFinancas({ dados, hoje }: { dados: Pessoal; hoje: string }
                       >
                         <IconeCategoria nome={c?.icone} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-tinta">{nome}</span>
+                          <span className="block truncate text-sm font-semibold text-tinta" data-dado>{nome}</span>
                           <span className="block text-xs text-cinza">
                             {g.data === hoje ? "Hoje" : dataCurta(g.data)}
                             {g.descricao && c ? ` · ${c.nome}` : ""}

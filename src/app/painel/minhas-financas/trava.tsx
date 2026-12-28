@@ -32,6 +32,7 @@ export function CampoSenha({
     <Campo rotulo={rotulo} dica={dica}>
       <span className="relative block">
         <Entrada
+          data-publico
           aria-label={rotulo}
           autoFocus={autoFocus}
           type="text"

@@ -98,7 +98,7 @@ export function Kpi({
 
       {/* `tabular-nums` alinha os dígitos entre cartões vizinhos: sem isso,
           quatro números lado a lado dançam de um para o outro. */}
-      <p className="font-display truncate text-[1.65rem] leading-none font-bold tracking-[-0.02em] tabular-nums text-tinta">
+      <p data-dado className="font-display truncate text-[1.65rem] leading-none font-bold tracking-[-0.02em] tabular-nums text-tinta">
         {valor}
       </p>
       <p className="mt-2 truncate text-[13px] font-medium text-cinza">{rotulo}</p>

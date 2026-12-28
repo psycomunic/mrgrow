@@ -21,5 +21,5 @@ const estilos = cva(
 export type EtiquetaProps = React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof estilos>;
 
 export function Etiqueta({ className, tom, ...props }: EtiquetaProps) {
-  return <span className={cn(estilos({ tom }), className)} {...props} />;
+  return <span data-etiqueta className={cn(estilos({ tom }), className)} {...props} />;
 }

@@ -265,7 +265,7 @@ export function EditorBio({
             onClick={copiarLink}
             className="inline-flex items-center gap-2 rounded-lg border border-borda bg-concha px-3 py-1.5 font-mono text-xs text-cinza hover:text-tinta"
           >
-            <span className="max-w-[240px] truncate">{urlPublica}</span>
+            <span data-dado className="max-w-[240px] truncate">{urlPublica}</span>
             {copiado ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
           </button>
 
@@ -434,7 +434,7 @@ export function EditorBio({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-cinza">Cliente vinculado</label>
-                    <select
+                    <select data-dado
                       value={rascunho.cliente_id ?? ""}
                       onChange={(e) => atualizar("cliente_id", e.target.value || null)}
                       className="mt-1 w-full rounded-lg border border-borda bg-concha px-3 py-2 text-sm text-tinta"
@@ -948,7 +948,9 @@ export function EditorBio({
             {/* Notch superior */}
             <div className="mx-auto mb-1.5 mt-1 h-4 w-24 rounded-full bg-neutral-900" />
             <div className="h-[640px] overflow-hidden rounded-[2rem]">
-              <PaginaBioPublica pagina={rascunho} modoPreview />
+              <div data-dado="bloco" className="h-full">
+                <PaginaBioPublica pagina={rascunho} modoPreview />
+              </div>
             </div>
           </div>
           <p className="mt-2.5 text-center text-xs text-cinza">

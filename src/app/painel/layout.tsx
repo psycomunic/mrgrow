@@ -3,6 +3,7 @@ import { exigirEquipe } from "@/lib/sessao";
 import { ShellPainel } from "./_componentes/shell-painel";
 import { SessaoPainel } from "./_componentes/sessao-cliente";
 import { RegistrarServiceWorker } from "@/components/painel/instalar";
+import { Sigilo } from "@/components/painel/sigilo";
 import { RedeDeSeguranca } from "@/components/painel/rede-de-seguranca";
 
 export const metadata: Metadata = { title: { default: "Painel", template: "%s · Painel MR Grow" } };
@@ -34,6 +35,7 @@ export default async function LayoutPainel({ children }: { children: React.React
           `body` com o painel e precisa continuar escura. */}
       <RegistrarServiceWorker />
       <RedeDeSeguranca />
+      <Sigilo />
       <ShellPainel
         papel={sessao.papel}
         nome={sessao.nome}

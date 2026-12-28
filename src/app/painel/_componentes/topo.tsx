@@ -1,15 +1,19 @@
 import { Bell } from "lucide-react";
 import { BotaoLink } from "@/components/ui/botao";
 import { Busca } from "./busca";
+import { BotaoSigilo } from "@/components/painel/sigilo";
 import { BotaoTema } from "@/components/painel/tema";
 
 export function Topo({
   titulo,
+  particular,
   descricao,
   acao,
   banner,
 }: {
   titulo: string;
+  /** Título e descrição identificam um cliente: somem junto com os dados. */
+  particular?: boolean;
   descricao?: string;
   acao?: React.ReactNode;
   /** Arte que ocupa o lugar do título na barra, quando a página tem uma. */
@@ -33,15 +37,18 @@ export function Topo({
             </>
           ) : (
             <div>
-              <h1 className="font-display text-xl font-extrabold tracking-tight text-tinta sm:text-2xl">
+              <h1
+                data-dado={particular ? "" : undefined}
+                className="font-display text-xl font-extrabold tracking-tight text-tinta sm:text-2xl">
                 {titulo}
               </h1>
-              {descricao && <p className="mt-0.5 text-sm text-cinza">{descricao}</p>}
+              {descricao && <p data-dado={particular ? "" : undefined} className="mt-0.5 text-sm text-cinza">{descricao}</p>}
             </div>
           )}
 
           <div className="flex items-center gap-2">
             <Busca />
+            <BotaoSigilo />
             <BotaoTema />
             <BotaoLink
               href="/painel/notificacoes"

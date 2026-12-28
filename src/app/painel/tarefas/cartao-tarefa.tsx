@@ -76,6 +76,7 @@ export function CartaoTarefa({
             arrastavel && "cursor-grab active:cursor-grabbing",
             concluida && "line-through decoration-cinza-claro",
           )}
+          data-dado
         >
           {t.titulo}
         </button>
@@ -102,7 +103,7 @@ export function CartaoTarefa({
         </div>
       </div>
 
-      <p className="mt-1 truncate pl-7 text-xs text-cinza">
+      <p className="mt-1 truncate pl-7 text-xs text-cinza" data-dado>
         {t.cliente ?? "Interno da agência"}
         {t.projeto && (
           <span className="text-cinza-claro">

@@ -43,15 +43,19 @@ function Menu({
   aoMudar,
   children,
   rotulo,
+  particular,
 }: {
   valor: string;
   aoMudar: (v: string) => void;
   children: React.ReactNode;
   rotulo: string;
+  /** Lista nomes de clientes: some com os dados. */
+  particular?: boolean;
 }) {
   const ativo = valor !== "";
   return (
     <select
+      data-dado={particular ? "" : undefined}
       aria-label={rotulo}
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}
@@ -110,6 +114,7 @@ export function Filtros() {
         </Menu>
 
         <Menu
+          particular
           rotulo="Filtrar por cliente"
           valor={filtros.cliente ?? ""}
           aoMudar={(v) => definirFiltros({ cliente: v || null })}

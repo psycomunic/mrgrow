@@ -74,6 +74,7 @@ export default async function PaginaCliente({ params }: { params: Promise<{ slug
     <>
       <Topo
         titulo={cliente.nome}
+        particular
         descricao={`${cliente.segmento ?? "Sem segmento"} · fee ${brl(cliente.fee_mensal)}/mês · saúde ${numero(cliente.saude)}/100`}
         acao={
           <>
@@ -95,7 +96,7 @@ export default async function PaginaCliente({ params }: { params: Promise<{ slug
             {STATUS_CLIENTE.rotulo(cliente.status)}
           </Etiqueta>
           {cliente.responsavel && (
-            <span className="text-xs text-cinza">Responsável: {cliente.responsavel}</span>
+            <span className="text-xs text-cinza">Responsável: <span data-dado>{cliente.responsavel}</span></span>
           )}
           {cliente.fim_contrato && (
             <span className="text-xs text-cinza">
@@ -165,7 +166,7 @@ export default async function PaginaCliente({ params }: { params: Promise<{ slug
                 {projetos.map((p) => (
                   <div key={p.id} className="cartao rounded-lg p-4">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-sm font-semibold text-tinta">{p.nome}</h3>
+                      <h3 className="text-sm font-semibold text-tinta" data-dado>{p.nome}</h3>
                       <Etiqueta tom={STATUS_PROJETO.tom(p.status)}>
                         {STATUS_PROJETO.rotulo(p.status)}
                       </Etiqueta>
